@@ -10,7 +10,13 @@ find_package(Parquet REQUIRED)
 find_package(OpenMP REQUIRED)
 
 set(SOURCES
-    main.cpp
+        main.cpp
+        cards.hpp
+        aggregation.hpp
+        aggregation.cpp
+        parquet_aggregation.hpp
+        parquet_aggregation.cpp
+
 )
 
 add_executable(${PROJECT_NAME} ${SOURCES})
