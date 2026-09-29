@@ -3,20 +3,27 @@
 #include <chrono>
 #include <cstdint>
 #include <exception>
+#include <filesystem>
 #include <iostream>
 
 #include "parquet_aggregation.hpp"
+#include "serialization.hpp"
 
 int main(int argc, char **argv)
 {
-    if (argc < 2 || argc > 4)
+    if (argc < 2 || argc > 5)
     {
-        std::cerr << "Usage: " << argv[0] << " <parquet-directory> [threads] [min-version-rows]\n";
+        std::cerr << "Usage: " << argv[0] << " <parquet-directory> [threads] [min-version-rows] [output-directory]\n";
         return 1;
     }
 
-    int thread_count                   = omp_get_max_threads();
-    std::uint64_t minimum_version_rows = 100'000;
+    std::filesystem::path input_directory = std::filesystem::path(argv[1]).lexically_normal();
+    if (input_directory.filename().empty())
+        input_directory = input_directory.parent_path();
+
+    int thread_count                       = omp_get_max_threads();
+    std::uint64_t minimum_version_rows     = 100'000;
+    std::filesystem::path output_directory = input_directory.parent_path() / "card-decision-aggregates";
 
     if (argc >= 3)
     {
@@ -36,7 +43,7 @@ int main(int argc, char **argv)
         }
     }
 
-    if (argc == 4)
+    if (argc >= 4)
     {
         try
         {
@@ -48,9 +55,12 @@ int main(int argc, char **argv)
         }
     }
 
+    if (argc == 5)
+        output_directory = argv[4];
+
     const auto start_time = std::chrono::steady_clock::now();
 
-    auto result = run_aggregation(argv[1], thread_count, minimum_version_rows);
+    auto result = run_aggregation(input_directory, thread_count, minimum_version_rows);
     if (!result.ok())
     {
         std::cerr << result.status() << '\n';
@@ -59,11 +69,20 @@ int main(int argc, char **argv)
 
     PatchCounts counts = std::move(result).ValueUnsafe();
 
+    try
+    {
+        serialize_aggregates(output_directory, counts);
+    } catch (const std::exception &error)
+    {
+        std::cerr << "Serialization failed: " << error.what() << '\n';
+        return 1;
+    }
+
     const auto elapsed =
             std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - start_time);
 
-    std::cout << "\nDone: " << counts.size() << " versions in " << elapsed.count() << " s\n";
+    std::cout << "\nDone: " << counts.size() << " versions -> " << output_directory << " in " << elapsed.count()
+              << " s\n";
 
-    // TODO: serialize each patch's AggregateCounts for NumPy.
     return 0;
 }

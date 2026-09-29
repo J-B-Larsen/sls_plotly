@@ -16,7 +16,8 @@ set(SOURCES
         aggregation.cpp
         parquet_aggregation.hpp
         parquet_aggregation.cpp
-
+        serialization.hpp
+        serialization.cpp
 )
 
 add_executable(${PROJECT_NAME} ${SOURCES})
