@@ -8,8 +8,7 @@ def create_heatmap(
     card_order_x,
     card_order_y,
     selected_card=None,
-    hovered_card_x=None,
-    hovered_card_y=None,
+
 ):
     """Build a card comparison heatmap figure."""
     figure = go.Figure(
@@ -36,22 +35,8 @@ def create_heatmap(
         width=1000,
         height=1000,
     )
+    ### should be updated in the in the updata function to highlight the hovered card and selected card
 
-    if hovered_card_x in card_order_x:
-        figure.update_xaxes(
-            ticktext=[
-                f"<b>{card}</b>" if card == hovered_card_x else card
-                for card in card_order_x
-            ],
-            tickvals=card_order_x,
-        )
-        figure.update_yaxes(
-            ticktext=[
-                f"<b>{card}</b>" if card == hovered_card_y else card
-                for card in card_order_y
-            ],
-            tickvals=card_order_y,
-        )
 
     if selected_card:
         x_card = selected_card.get("x")

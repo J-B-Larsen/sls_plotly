@@ -13,6 +13,7 @@ def create_layout(card_data):
     """Create the controls and graph displayed by the Dash app."""
     return html.Div(
         [
+            dcc.Store(id="card-order-store"),
             html.Div(
                 children=[
                     html.H1("Slay the Spire Card Comparisons"),
