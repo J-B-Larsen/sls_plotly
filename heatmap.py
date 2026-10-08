@@ -32,8 +32,7 @@ def create_heatmap(
         xaxis=dict(side="top", tickangle=-45, tickfont=dict(size=10)),
         yaxis=dict(autorange="reversed", tickfont=dict(size=10)),
         margin=dict(t=175, l=0, r=0, b=0),
-        width=1000,
-        height=1000,
+        autosize=True,
     )
     ### should be updated in the in the updata function to highlight the hovered card and selected card
 

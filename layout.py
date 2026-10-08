@@ -34,9 +34,9 @@ def create_layout(card_data):
                             {"label": i, "value": i}
                             for i in card_data["name"].unique().tolist()
                         ],
-
                     ),
                 ],
+                className="search-control",
             ),
             html.Div(
                 [
@@ -49,11 +49,7 @@ def create_layout(card_data):
                                 id="character-dropdown1",
                             ),
                         ],
-                        style={
-                            "width": "250px",
-                            "display": "inline-block",
-                            "margin-right": "20px",
-                        },
+                        className="filter-control",
                     ),
                     html.Div(
                         [
@@ -64,11 +60,7 @@ def create_layout(card_data):
                                 id="vs-upgrade-radio",
                             ),
                         ],
-                        style={
-                            "width": "250px",
-                            "display": "inline-block",
-                            "margin-right": "20px",
-                        },
+                        className="filter-control",
                     ),
                     html.Div(
                         [
@@ -79,48 +71,36 @@ def create_layout(card_data):
                                 id="Sort_order",
                             ),
                         ],
-                        style={
-                            "width": "250px",
-                            "display": "inline-block",
-                            "margin-right": "20px",
-                        },
+                        className="filter-control",
                     ),
-                ]
+                ],
+                id="controls-panel",
             ),
             html.Div(
                 className="row",
                 id="top-row-graphs",
-                style={
-                    "display": "flex",
-                    "gap": "50px",
-                    "alignItems": "flex-start",
-                },
                 children=[
                     html.Div(
-                        className="heatmap-graph-container",
-                        style={"flex": "1", "minWidth": "0"},
+                        className="chart-card heatmap-graph-container",
                         children=[dcc.Graph(id="comparison-heatmap")],
                     ),
                     html.Div(
-                        className="column",
-                        style={"flex": "1", "minWidth": "0", "display": "flex", "flexDirection": "column"},
+                        className="chart-stack",
                         children=[
                             html.Div(
-                                className="scatter-graph-container",
-                                style={"flex": "1", "minWidth": "0"},
+                                className="chart-card scatter-graph-container",
                                 children=[
                                     html.Div(
-                                        className="pick/winrate-graph-container",
+                                        className="pick-winrate-graph-container",
                                         children=[dcc.Graph(id="pick/winrate")],
                                     ),
                                 ],
                             ),
                             html.Div(
-                                className="Sankey-container",
-                                style={"flex": "1", "minWidth": "0"},
+                                className="chart-card sankey-container",
                                 children=[
                                     html.Div(
-                                        className="Sankey-graph-container",
+                                        className="sankey-graph-container",
                                         children=[dcc.Graph(id="Sankey")],
                                     ),
                                 ],
@@ -129,5 +109,6 @@ def create_layout(card_data):
                     ),
                 ],
             ),
-        ]
+        ],
+        id="app-container",
     )

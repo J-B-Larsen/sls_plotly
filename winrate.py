@@ -21,8 +21,6 @@ def winrate(
         custom_data=[highlighted, "name", "rarity", "total_offers", "total_picks"],
         hover_data=["name", "rarity", "total_offers", "total_picks"],
         labels={"winrate": "Win Rate", "pickrate": "Pick Rate"},
-        width=500,
-        height=500,
         range_x=[0, 1],
         range_y=[0, 1],
 
@@ -60,6 +58,7 @@ def winrate(
         xaxis_title="Win Rate",
         yaxis_title="Pick Rate",
         legend_title="Card Color",
+        autosize=True,
        
                 
     )
