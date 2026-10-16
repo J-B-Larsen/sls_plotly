@@ -131,7 +131,11 @@ body {
     min-width: 0;
 }
 
-.scatter-graph-container,
+.scatter-graph-container{
+        aspect-ratio: 1 / 1;
+         min-height: 430px;
+
+}
 .sankey-graph-container {
     min-height: 430px;
 }

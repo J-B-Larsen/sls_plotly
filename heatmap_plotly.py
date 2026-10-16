@@ -26,15 +26,8 @@ comparison_counts, carddatabase, rarity_sorted_list, card_data = load_data()
 
 card_data["color"] =card_data["color"].str.replace("+1", "", regex=False)
 
-
-
-
 app = Dash(__name__)
 app.layout = create_layout(card_data)
-
-
-
-
 
 @app.callback(
     Output("card-order-store", "data"),
@@ -168,7 +161,7 @@ def update_pick_winrate(character1, card_select):
     return winrate(card_data, character1, card_select)
 
 @app.callback(
-    Output("Sankey", "figure"),
+    Output("sankey", "figure"),
     Input("comparison-heatmap", "clickData"),
 )
 def update_sankey(clickData):

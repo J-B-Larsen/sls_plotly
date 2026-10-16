@@ -77,38 +77,64 @@ def create_layout(card_data):
                 id="controls-panel",
             ),
             html.Div(
-                className="row",
-                id="top-row-graphs",
-                children=[
-                    html.Div(
-                        className="chart-card heatmap-graph-container",
-                        children=[dcc.Graph(id="comparison-heatmap")],
-                    ),
-                    html.Div(
-                        className="chart-stack",
-                        children=[
-                            html.Div(
-                                className="chart-card scatter-graph-container",
-                                children=[
-                                    html.Div(
-                                        className="pick-winrate-graph-container",
-                                        children=[dcc.Graph(id="pick/winrate")],
-                                    ),
-                                ],
-                            ),
-                            html.Div(
-                                className="chart-card sankey-container",
-                                children=[
-                                    html.Div(
-                                        className="sankey-graph-container",
-                                        children=[dcc.Graph(id="Sankey")],
-                                    ),
-                                ],
-                            ),
-                        ],
-                    ),
-                ],
+                dcc.Tabs(
+                    [
+                        dcc.Tab(
+                            label="Main Dashboard",
+                            value="main",
+                            width="40%",
+                            className="row",
+
+                            children=[
+                                html.Div(
+                                    children=[
+                                        html.Div(
+                                            className="chart-card heatmap-graph-container",
+                                            children=[
+                                                dcc.Graph(id="comparison-heatmap")
+                                            ],
+                                        ),
+                                    ],
+                                ), 
+                                html.Div(
+                                    className="chart-card sankey-graph-container",
+                                    children=[
+                                        html.Div(
+                                            className="sankey-graph-container",
+                                            children=[dcc.Graph(id="sankey")],
+                                        ),
+                                    ],
+                                ),
+                            ],
+                        ),
+                        dcc.Tab(
+                            label="test",
+                            value="test",
+                            width="40%",
+                            className="row",
+                            children=[
+                                html.Div(
+                                    className="chart-card scatter-graph-container",
+                                    children=[
+                                        html.Div(
+                                            className="pick-winrate-graph-container",
+                                            children=[dcc.Graph(id="pick/winrate")],
+                                        ),
+                                    ],
+                                ),
+                                html.Div(
+                                    className="chart-card sankey-container",
+                                    children=[
+                                        html.Div(
+                                            className="sankey-graph-container",
+                                            children=[dcc.Graph(id="Sankey")],
+                                        ),
+                                    ],
+                                ),
+                            ],
+                        ),
+                    ]
+                ),
             ),
         ],
-        id="app-container",
     )

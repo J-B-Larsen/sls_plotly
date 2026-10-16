@@ -1,6 +1,7 @@
 """Plotly winrate figure construction."""
 
 import plotly.express as px
+import sls_plotly.constants as constants
 
 
 def winrate(
@@ -12,28 +13,41 @@ def winrate(
 
     highlighted = card_data["color"].eq(character1)
     
+    upgrade_cards = card_data["name"].str.endswith("+1")
     
+
+    colors_dict = {
+        "ironclad": "#EE6677",
+        "silent": "#228833",
+        "defect": "#66CCEE",
+        "watcher": "#AA3377",
+        "colorless": "#BBBBBB",
+        "curse": "#000000",
+}
     figure = px.scatter(
         card_data,
         x="winrate",
         y="pickrate",
         color="color",
-        custom_data=[highlighted, "name", "rarity", "total_offers", "total_picks"],
+        color_discrete_map=colors_dict,
         hover_data=["name", "rarity", "total_offers", "total_picks"],
+        custom_data=[highlighted,upgrade_cards, "name", "rarity", "total_offers", "total_picks"],
         labels={"winrate": "Win Rate", "pickrate": "Pick Rate"},
         range_x=[0, 1],
         range_y=[0, 1],
 
     )
+
     
     for trace in figure.data:
         trace_highlighted = [point[0] for point in trace.customdata]
-        trace.marker.opacity = [1.0 if highlighted else 0.5 for highlighted in trace_highlighted]
-        trace_search = [point[1] for point in trace.customdata]
-        trace.marker.size = [15 if name == card_select else 10 for name in trace_search]
+        trace.marker.size = [10.0 if highlighted else 7.0 for highlighted in trace_highlighted]
+        trace_upgrade = [point[1] for point in trace.customdata]
+        trace.marker.symbol = ["triangle-up" if upgrade else "circle" for upgrade in trace_upgrade]
+        trace_search = [point[2] for point in trace.customdata]
         trace.marker.line.width = [3 if name == card_select else 0 for name in trace_search]
         trace.marker.line.color = ["black" if name == card_select else "rgba(0,0,0,0)" for name in trace_search]
-        trace.marker.symbol = ["star" if name == card_select else "circle" for name in trace_search]
+
 
 
     if card_select:
@@ -52,15 +66,18 @@ def winrate(
                     )
                 ]
             )
-    
+
+
     figure.update_layout(
         title="Card Winrate vs Pick Rate",
         xaxis_title="Win Rate",
         yaxis_title="Pick Rate",
         legend_title="Card Color",
         autosize=True,
-       
+
                 
     )
+
+    
 
     return figure
