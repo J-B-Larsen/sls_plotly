@@ -26,7 +26,7 @@ body {
 }
 
 #top-row {
-    margin-bottom: 24px;
+    margin: 12px 12px 24px 12px ;
 }
 
 #top-row h1 {
@@ -35,6 +35,8 @@ body {
     font-size: clamp(1.7rem, 3vw, 2.5rem);
     line-height: 1.15;
 }
+
+
 
 #controls-panel {
     display: flex;
@@ -52,6 +54,7 @@ body {
 .search-control {
     flex: 1 1 280px;
     min-width: 240px;
+
 }
 
 .filter-control {
@@ -61,7 +64,7 @@ body {
 
 .control-label,
 #controls-panel label {
-    display: block;
+    display: flex;
     margin-bottom: 8px;
     color: var(--muted-text);
     font-size: 0.78rem;
@@ -86,19 +89,13 @@ body {
 }
 
 .filter-control input[type="radio"] {
-    accent-color: var(--accent);
-    margin-right: 5px;
-}
-
-.graph-title {
-    margin: 0 0 12px;
     color: var(--muted-text);
     font-size: 0.85rem;
     font-weight: 700;
     text-transform: uppercase;
 }
 
-#top-row-graphs {
+.top-row-graphs {
     display: grid;
     grid-template-columns: minmax(0, 1.35fr) minmax(360px, 0.9fr);
     gap: 12px;
@@ -126,21 +123,35 @@ body {
 }
 
 .chart-stack {
+    aspect-ratio: 1 / 1;
     display: grid;
     gap: 24px;
     min-width: 0;
 }
 
-.scatter-graph-container{
-        aspect-ratio: 1 / 1;
-         min-height: 430px;
+.sankey-graph-container {
+    aspect-ratio: 1 / 1;
+    min-height: 430px;
+}
+.scatter-graph-container {
+    aspect-ratio: 1 / 1;
+    min-height: 0;
+    height: 70%;
 
 }
+
+.scatter-graph-container .dash-graph{
+    height: 100% !important;
+    min-height: 0;
+
+}
+
+
 .sankey-graph-container {
+    aspect-ratio: 1 / 1;
     min-height: 430px;
 }
 
-.scatter-graph-container .dash-graph,
 .sankey-graph-container .dash-graph {
     height: 430px !important;
 }

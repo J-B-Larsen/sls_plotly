@@ -68,16 +68,26 @@ def winrate(
             )
 
 
+
     figure.update_layout(
         title="Card Winrate vs Pick Rate",
         xaxis_title="Win Rate",
         yaxis_title="Pick Rate",
         legend_title="Card Color",
         autosize=True,
-
+        legend=dict(
+            orientation="h",
+            yanchor="top",
+            y=-0.15,
+            xanchor="center",
+            x=0.5,
+        ),
                 
+    )    
+    figure.update_yaxes(
+        scaleanchor="x",
+        scaleratio=1
     )
-
     
 
     return figure
