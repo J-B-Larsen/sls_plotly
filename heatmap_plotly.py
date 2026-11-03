@@ -1,6 +1,7 @@
 """Dash entry point for card comparison visualizations."""
 
 import sys
+from datetime import datetime
 from pathlib import Path
 
 from dash import Dash, Input, Output, Patch, State, no_update
@@ -10,12 +11,13 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from sls_plotly import constants, heatmap
-from sls_plotly.data import load_data
+from sls_plotly.character import character_performance
+from sls_plotly.data import load_data, load_run_performance_data
 from sls_plotly.filtering import add_rarity_lines, filter_data, get_card_order
 from sls_plotly.heatmap import create_heatmap
 from sls_plotly.layout import create_layout
 from sls_plotly.winrate import winrate
-from sls_plotly.Sankey import sankey
+from sls_plotly.Parallel import parallel
 from sls_plotly.Connected_scatterplot import create_connected_scatterplot
 
 
@@ -23,6 +25,7 @@ from sls_plotly.Connected_scatterplot import create_connected_scatterplot
 
 
 comparison_counts, carddatabase, rarity_sorted_list, card_data, mock_data,card_changes = load_data()
+performance_data = load_run_performance_data()
 
 
 
@@ -30,6 +33,15 @@ card_data["color"] =card_data["color"].str.replace("+1", "", regex=False)
 
 app = Dash(__name__)
 app.layout = create_layout(card_data)
+
+
+@app.callback(
+    Output("character", "figure"),
+    Input("character", "id"),
+)
+def update_character_performance(_graph_id):
+    """Render the character performance comparison graph."""
+    return character_performance(performance_data)
 
 @app.callback(
     Output("card-order-store", "data"),
@@ -163,16 +175,16 @@ def update_pick_winrate(character1, card_select):
     return winrate(card_data, character1, card_select)
 
 @app.callback(
-    Output("sankey", "figure"),
+    Output("parallel-categories", "figure"),
     Input("comparison-heatmap", "clickData"),
 )
-def update_sankey(clickData):
-    """Update the Sankey diagram based on the clicked card pair."""
+def update_parallel(clickData):
+    """Update the parallel categories diagram based on the clicked card pair."""
     selected_card = None
     if clickData and clickData.get("points"):
         selected_card = clickData["points"][0]
 
-    return sankey(card_data, selected_card)
+    return parallel(card_data, selected_card)
 
 
 @app.callback(
@@ -219,10 +231,38 @@ def update_patch_notes(card_select):
 
 )
 def update_patch_notes_latest(patch_range):
+    if not patch_range or len(patch_range) < 2:
+        return "## Latest patch notes\n\nSelect a patch range to view the latest patch notes."
 
-    
-    patch_notes_md = f"## Patch notes latest patch: {patch_range[1]}\n\n"
-    patch_notes_md += f"not working yet, but this is where the patch notes for the latest patch will be displayed.\n\n"
+    selected_patch_date = datetime.strptime(
+        constants.build_versions[patch_range[1]].split("v", 1)[0],
+        "%Y-%m-%d",
+    )
+    dated_changes = card_changes.copy()
+    dated_changes["_release_date"] = dated_changes["changes"].map(
+        lambda change: datetime.strptime(change["date"], "%d-%m-%Y")
+    )
+    dated_changes = dated_changes[
+        dated_changes["_release_date"] <= selected_patch_date
+    ]
+
+    if dated_changes.empty:
+        return (
+            f"## Latest patch notes through {constants.build_versions[patch_range[1]]}"
+            "\n\nNo patch notes are available for this patch range."
+        )
+
+    latest_date = dated_changes["_release_date"].max()
+    latest_changes = dated_changes[dated_changes["_release_date"] == latest_date]
+    latest_patch = latest_changes.iloc[0]["changes"]
+    patch_notes_md = (
+        f"## Latest patch notes: {latest_patch['patch']}\n\n"
+        f"Release Date: {latest_patch['release_date']}\n\n"
+    )
+    for change in latest_changes["changes"]:
+        for line in change["lines"]:
+            patch_notes_md += f"- {line}\n"
+
     return patch_notes_md
 
 

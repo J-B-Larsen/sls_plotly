@@ -89,7 +89,7 @@ def create_layout(card_data):
                                             children=[
                                                 html.Div(
                                                     className="sankey-graph-container",
-                                                    children=[dcc.Graph(id="sankey")],
+                                                    children=[dcc.Graph(id="parallel-categories")],
                                                 ),
                                             ],
                                         ),
@@ -219,7 +219,6 @@ def create_layout(card_data):
                                         html.Div(
                                             className="chart-card table-graph-container",
                                             children=[
-                                                build_graph_title("character balance"),
                                                 dcc.Graph(id="character"),
                                             ],
                                         ),

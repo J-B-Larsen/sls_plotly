@@ -33,21 +33,40 @@ def winrate(
         hover_data=["name", "rarity", "total_offers", "total_picks"],
         custom_data=[highlighted,upgrade_cards, "name", "rarity", "total_offers", "total_picks"],
         labels={"winrate": "Win Rate", "pickrate": "Pick Rate"},
-        range_x=[0, 1],
-        range_y=[0, 1],
 
     )
 
     
     for trace in figure.data:
-        trace_highlighted = [point[0] for point in trace.customdata]
-        trace.marker.size = [10.0 if highlighted else 7.0 for highlighted in trace_highlighted]
-        trace_upgrade = [point[1] for point in trace.customdata]
-        trace.marker.symbol = ["triangle-up" if upgrade else "circle" for upgrade in trace_upgrade]
-        trace_search = [point[2] for point in trace.customdata]
-        trace.marker.line.width = [3 if name == card_select else 0 for name in trace_search]
-        trace.marker.line.color = ["black" if name == card_select else "rgba(0,0,0,0)" for name in trace_search]
+        if trace.type != "scatter":
+            continue
 
+        if trace.customdata is None:
+            continue
+
+        trace_highlighted = [point[0] for point in trace.customdata]
+        trace_upgrade = [point[1] for point in trace.customdata]
+        trace_search = [point[2] for point in trace.customdata]
+
+        trace.marker.size = [
+            10.0 if highlighted else 7.0
+            for highlighted in trace_highlighted
+        ]
+
+        trace.marker.symbol = [
+            "triangle-up" if upgrade else "circle"
+            for upgrade in trace_upgrade
+        ]
+
+        trace.marker.line.width = [
+            3 if name == card_select else 0
+            for name in trace_search
+        ]
+
+        trace.marker.line.color = [
+            "black" if name == card_select else "rgba(0,0,0,0)"
+            for name in trace_search
+        ]
 
 
     if card_select:
@@ -82,12 +101,11 @@ def winrate(
             xanchor="center",
             x=0.5,
         ),
+
                 
     )    
     figure.update_yaxes(
         scaleanchor="x",
         scaleratio=1
     )
-    
-
     return figure
