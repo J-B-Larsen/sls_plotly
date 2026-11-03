@@ -95,14 +95,25 @@ body {
     text-transform: uppercase;
 }
 
-.top-row-graphs {
+.heatmap-graphs {
     display: grid;
     grid-template-columns: minmax(0, 1.35fr) minmax(360px, 0.9fr);
     gap: 12px;
     align-items: start;
 }
+.top-row-graphs {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(50%, 0.9fr);
+
+    gap: 12px;
+    align-items: start;
+}
+
+
 
 .chart-card {
+    display: flex;
+    flex-direction: column;
     min-width: 0;
     overflow: hidden;
     background: var(--surface);
@@ -118,6 +129,19 @@ body {
 }
 
 .heatmap-graph-container .dash-graph {
+    height: 100% !important;
+    min-height: 0;
+}
+
+.connected_scatterplot-container {
+    aspect-ratio: 1 / 1;
+    min-height: 0;
+    max-height: 80%;
+
+
+}
+
+.connected_scatterplot-container .dash-graph {
     height: 100% !important;
     min-height: 0;
 }
@@ -138,6 +162,18 @@ body {
     min-height: 0;
     height: 70%;
 
+}
+
+.patch-note-viewer-container {
+    min-height: 0;
+    flex: 1 1 0;
+    height: auto;
+    overflow-y: auto;
+}
+
+.stack-graph-container {
+    min-height: 0;
+    height: 100%;
 }
 
 .scatter-graph-container .dash-graph{

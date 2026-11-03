@@ -9,18 +9,20 @@ import plotly.graph_objects as go
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from sls_plotly import heatmap
+from sls_plotly import constants, heatmap
 from sls_plotly.data import load_data
 from sls_plotly.filtering import add_rarity_lines, filter_data, get_card_order
 from sls_plotly.heatmap import create_heatmap
 from sls_plotly.layout import create_layout
-from sls_plotly.time_series import timeseries
 from sls_plotly.winrate import winrate
 from sls_plotly.Sankey import sankey
+from sls_plotly.Connected_scatterplot import create_connected_scatterplot
 
 
 
-comparison_counts, carddatabase, rarity_sorted_list, card_data = load_data()
+
+
+comparison_counts, carddatabase, rarity_sorted_list, card_data, mock_data,card_changes = load_data()
 
 
 
@@ -171,6 +173,57 @@ def update_sankey(clickData):
         selected_card = clickData["points"][0]
 
     return sankey(card_data, selected_card)
+
+
+@app.callback(
+    Output("connected_scatterplot", "figure"),
+    Input("patch-range", "value"),
+    Input("card-select", "value")
+)
+def update_connected_scatterplot(patch_range, card_select):
+    """Update the connected scatter plot."""
+    return create_connected_scatterplot(mock_data, patch_range=patch_range, card_select=card_select)
+
+
+@app.callback(
+    Output("patch-notes-card", "children"),
+    Input("card-select", "value")
+)
+def update_patch_notes(card_select):
+    """Update the patch notes viewer based on the selected card."""
+    if card_select is None:
+        return "## Patch notes viewer\n\nThis is where the patch notes will be displayed."
+    
+    # Filter the card_changes DataFrame for the selected card
+    card_changes_filtered = card_changes[card_changes['name'] == card_select]
+    
+    
+    if card_changes_filtered.empty:
+        return f"## Patch notes for {card_select}\n\nNo patch notes available for this card."
+    
+    # Create a markdown string with the patch notes
+    patch_notes_md = f"## Patch notes for {card_select}\n\n"
+    number_of_patches = len(card_changes_filtered)
+    for n in range(number_of_patches):
+        patch_notes_md += f"### Patch {card_changes_filtered['changes'].iloc[n]['patch']}\n"
+        patch_notes_md += f"Release Date: {card_changes_filtered['changes'].iloc[n]['release_date']}\n\n"
+        for line in card_changes_filtered['changes'].iloc[n]['lines']:
+            patch_notes_md += f"- {line}\n"
+    
+    
+    return patch_notes_md
+
+@app.callback(
+    Output("patch-notes-lastest", "children"),
+    Input("patch-range", "value"),
+
+)
+def update_patch_notes_latest(patch_range):
+
+    
+    patch_notes_md = f"## Patch notes latest patch: {patch_range[1]}\n\n"
+    patch_notes_md += f"not working yet, but this is where the patch notes for the latest patch will be displayed.\n\n"
+    return patch_notes_md
 
 
 if __name__ == "__main__":

@@ -23,6 +23,7 @@ def create_heatmap(
                 "pickrate: %{z:.3f}<br>"
                 "<extra></extra>"
             ),
+            
         )
     )
 

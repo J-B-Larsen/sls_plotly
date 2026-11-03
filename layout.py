@@ -1,8 +1,11 @@
 """Dash layout for the card comparison application."""
 
 from dash import dcc, html
+import sls_plotly.constants as constants
+
 
 CHARACTERS = ["silent", "watcher", "defect", "ironclad", "colorless"]
+
 
 
 def build_graph_title(title):
@@ -63,8 +66,8 @@ def create_layout(card_data):
                                                         "rarity",
                                                         "a-z",
                                                     ],
-                                                    value="pickrate",      inline=True,
-
+                                                    value="pickrate",
+                                                    inline=True,
                                                 ),
                                             ],
                                             className="filter-control",
@@ -73,7 +76,7 @@ def create_layout(card_data):
                                     id="controls-panel",
                                 ),
                                 html.Div(
-                                    className="top-row-graphs",
+                                    className="heatmap-graphs",
                                     children=[
                                         html.Div(
                                             className="chart-card heatmap-graph-container",
@@ -139,19 +142,68 @@ def create_layout(card_data):
                             label="Balance over time",
                             value="Balance over time",
                             className="row",
-                            children=[
+                            children=[html.Div(
+                                            children=[
+                                                html.Div(
+                                                    children=[
+                                                        html.H2("Search for a card "),
+                                                    ],
+                                                ),
+                                                dcc.Dropdown(
+                                                    id="card-select",
+                                                    options=[
+                                                        {"label": i, "value": i}
+                                                        for i in card_data["name"]
+                                                        .unique()
+                                                        .tolist()
+                                                    ],
+                                                ),
+                                            ],
+                                            className="chart-card search-control",
+                                        ),
                                 html.Div(
                                     className="top-row-graphs",
                                     children=[
                                         html.Div(
-                                            className="chart-card timeseries-graph-container",
+                                            className=" connected_scatterplot-container",
                                             children=[
-                                                build_graph_title(
-                                                    "connected scatter plot"
+                                                dcc.Graph(id="connected_scatterplot"),
+                                                dcc.RangeSlider(
+                                                    id="patch-range",
+                                                    min=0,
+                                                    max=len(constants.build_versions) - 1,
+                                                    step=1,
+                                                    value=[len(constants.build_versions) - 1, len(constants.build_versions) - 1],
+                                                    marks={
+                                                        i: {
+                                                            "label": constants.build_versions[i],
+                                                            "style": {
+                                                                "transform": "rotate(90deg)",
+                                                                "fontSize": "10px",
+                                                                "transformOrigin": "top left",
+                                                                "whiteSpace": "nowrap",
+                                                                "marginTop": "10px",
+                                                            },
+                                                        }
+                                                        for i in range(len(constants.build_versions))
+                                                    },
+                                                    
                                                 ),
-                                                dcc.Graph(id="timeseries"),
                                             ],
                                         ),
+                                        html.Div(
+                                            className="chart-card stack-graph-container",
+                                            
+                                            children=[
+                                                dcc.Markdown(id="patch-notes-card", className="patch-note-viewer-container", children=
+                                                    "## Patch notes viewer\n\nThis is where the patch notes will be displayed."
+                                                ),
+                                                dcc.Markdown(id="patch-notes-lastest", className="patch-note-viewer-container", children=
+                                                    "## Patch notes viewer\n\nThis is where the patch notes will be displayed."
+                                                )
+                                            ],
+                                        ),
+                                        
                                     ],
                                 ),
                             ],

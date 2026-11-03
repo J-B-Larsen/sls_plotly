@@ -33,4 +33,4 @@ def load_data(data_dir=None):
     cards = cards.sort_values(["rarity", "name"])
 
     
-    return comparison_counts, cards, pd.unique(cards["name"]).tolist(), card_data
+    return comparison_counts, cards, pd.unique(cards["name"]).tolist(), card_data, pd.read_json(data_dir / "mock_data.json"), pd.read_json(data_dir / "card_changes.json", orient="records")
