@@ -9,15 +9,12 @@ import pandas as pd
 RARITY_TYPES = ["Basic", "Common", "Uncommon", "Rare", "Special", "Curse"]
 
 
-def load_data(data_dir=None):
-    """Load comparison counts and card metadata from the data directory."""
+def load_card_data(data_dir=None):
+    """Load the card database and prepare the rarity ordering."""
     if data_dir is None:
-        data_dir = Path(__file__).resolve().parent.parent
+        data_dir = Path(__file__).resolve().parent
     else:
         data_dir = Path(data_dir)
-
-    with (data_dir / "comparison_counts.json").open() as file:
-        comparison_counts = pd.DataFrame(json.load(file))
 
     with (data_dir / "carddatabase.json").open() as file:
         card_data = pd.DataFrame(json.load(file))
@@ -32,5 +29,18 @@ def load_data(data_dir=None):
     )
     cards = cards.sort_values(["rarity", "name"])
 
-    
-    return comparison_counts, cards, pd.unique(cards["name"]).tolist(), card_data
+    return cards, pd.unique(cards["name"]).tolist(), card_data
+
+
+def load_data(data_dir=None):
+    """Load the original small comparison dataset and card metadata."""
+    if data_dir is None:
+        data_dir = Path(__file__).resolve().parent
+    else:
+        data_dir = Path(data_dir)
+
+    with (data_dir / "comparison_counts.json").open() as file:
+        comparison_counts = pd.DataFrame(json.load(file))
+
+    cards, rarity_sorted_list, card_data = load_card_data(data_dir)
+    return comparison_counts, cards, rarity_sorted_list, card_data

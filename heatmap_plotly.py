@@ -1,5 +1,6 @@
 """Dash entry point for card comparison visualizations."""
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -10,8 +11,8 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from sls_plotly import heatmap
-from sls_plotly.data import load_data
-from sls_plotly.filtering import add_rarity_lines, filter_data, get_card_order
+from sls_plotly.data_provider import create_data_provider
+from sls_plotly.filtering import add_rarity_lines, get_card_order
 from sls_plotly.heatmap import create_heatmap
 from sls_plotly.layout import create_layout
 from sls_plotly.time_series import timeseries
@@ -20,7 +21,29 @@ from sls_plotly.Sankey import sankey
 
 
 
-comparison_counts, carddatabase, rarity_sorted_list, card_data = load_data()
+def parse_args():
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--datasource",
+        choices=["smalldataset", "fulldataset", "remotedataset"],
+        default="smalldataset",
+    )
+    parser.add_argument("--location")
+    args = parser.parse_args()
+    if args.datasource == "smalldataset" and args.location is not None:
+        parser.error("--location is not used with smalldataset")
+    if args.datasource != "smalldataset" and not args.location:
+        parser.error("--location is required for this datasource")
+    return args
+
+
+if __name__ == "__main__":
+    args = parse_args()
+    provider = create_data_provider(args.datasource, args.location)
+else:
+    provider = create_data_provider("smalldataset")
+
+carddatabase, rarity_sorted_list, card_data = provider.get_card_data()
 
 
 
@@ -37,7 +60,7 @@ app.layout = create_layout(card_data)
 )
 def update_card_order(character1, vs_upgrade, sort_order):
     """Calculate card ordering only when an ordering input changes."""
-    filtered = filter_data(comparison_counts, character1, vs_upgrade)
+    filtered = provider.get_comparison_data(character1, vs_upgrade)
     if filtered.empty:
         return {
             "character": character1,
@@ -73,7 +96,7 @@ def update_card_order(character1, vs_upgrade, sort_order):
 )
 def update_heatmap(order_data, clickData, character1, vs_upgrade, hoverData):
     """Update the heatmap using the cached card order."""
-    filtered = filter_data(comparison_counts, character1, vs_upgrade)
+    filtered = provider.get_comparison_data(character1, vs_upgrade)
     if filtered.empty or not order_data:
         return go.Figure()
 
