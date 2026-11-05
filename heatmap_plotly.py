@@ -1,8 +1,11 @@
 """Dash entry point for card comparison visualizations."""
 
+import argparse
 import sys
 from datetime import datetime
 from pathlib import Path
+import pandas as pd
+
 
 from dash import Dash, Input, Output, Patch, State, no_update
 import plotly.graph_objects as go
@@ -11,9 +14,8 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from sls_plotly import constants, heatmap
-from sls_plotly.character import character_performance
-from sls_plotly.data import load_data, load_run_performance_data
-from sls_plotly.filtering import add_rarity_lines, filter_data, get_card_order
+from sls_plotly.data_provider import create_data_provider
+from sls_plotly.filtering import add_rarity_lines, get_card_order
 from sls_plotly.heatmap import create_heatmap
 from sls_plotly.layout import create_layout
 from sls_plotly.winrate import winrate
@@ -22,12 +24,33 @@ from sls_plotly.Connected_scatterplot import create_connected_scatterplot
 
 
 
+def parse_args():
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--datasource",
+        choices=["smalldataset", "fulldataset", "remotedataset"],
+        default="smalldataset",
+    )
+    parser.add_argument("--location")
+    args = parser.parse_args()
+    if args.datasource == "smalldataset" and args.location is not None:
+        parser.error("--location is not used with smalldataset")
+    if args.datasource != "smalldataset" and not args.location:
+        parser.error("--location is required for this datasource")
+    return args
 
 
-comparison_counts, carddatabase, rarity_sorted_list, card_data, mock_data,card_changes = load_data()
-performance_data = load_run_performance_data()
+if __name__ == "__main__":
+    args = parse_args()
+    provider = create_data_provider(args.datasource, args.location)
+else:
+    provider = create_data_provider("smalldataset")
 
+carddatabase, rarity_sorted_list, card_data = provider.get_card_data()
 
+project_root = Path(__file__).resolve().parent.parent
+card_changes = pd.read_json(project_root / "card_changes.json", orient="records")
+mock_data = pd.read_json(project_root / "mock_data.json")
 
 card_data["color"] =card_data["color"].str.replace("+1", "", regex=False)
 
@@ -35,14 +58,13 @@ app = Dash(__name__)
 app.layout = create_layout(card_data)
 
 
-@app.callback(
+"""@app.callback(
     Output("character", "figure"),
     Input("character", "id"),
 )
 def update_character_performance(_graph_id):
-    """Render the character performance comparison graph."""
     return character_performance(performance_data)
-
+"""
 @app.callback(
     Output("card-order-store", "data"),
     Input("character-dropdown1", "value"),
@@ -51,7 +73,7 @@ def update_character_performance(_graph_id):
 )
 def update_card_order(character1, vs_upgrade, sort_order):
     """Calculate card ordering only when an ordering input changes."""
-    filtered = filter_data(comparison_counts, character1, vs_upgrade)
+    filtered = provider.get_comparison_data(character1, vs_upgrade)
     if filtered.empty:
         return {
             "character": character1,
@@ -87,7 +109,7 @@ def update_card_order(character1, vs_upgrade, sort_order):
 )
 def update_heatmap(order_data, clickData, character1, vs_upgrade, hoverData):
     """Update the heatmap using the cached card order."""
-    filtered = filter_data(comparison_counts, character1, vs_upgrade)
+    filtered = provider.get_comparison_data(character1, vs_upgrade)
     if filtered.empty or not order_data:
         return go.Figure()
 

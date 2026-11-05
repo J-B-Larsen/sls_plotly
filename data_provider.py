@@ -1,0 +1,174 @@
+"""Provide card statistics and comparisons from either data source."""
+
+from threading import Lock
+
+import numpy as np
+import pandas as pd
+
+from sls_plotly.card_aggregate_store import CardAggregateStore
+from sls_plotly.data import load_card_data, load_data
+from sls_plotly.filtering import filter_data
+
+
+def _character_name(name):
+    """Convert names from the aggregate store to the UI's character names."""
+    name = name.lower().replace("_", "").replace(" ", "")
+    return "silent" if name == "thesilent" else name
+
+
+class DataProvider:
+    """Return the same card tables regardless of where they are stored."""
+
+    def get_card_data(self):
+        raise NotImplementedError
+
+    def get_comparison_data(self, character, vs_upgrade):
+        raise NotImplementedError
+
+
+class SmallDatasetProvider(DataProvider):
+    """Use the original JSON files without changing their statistics."""
+
+    def __init__(self):
+        (
+            self.comparison_counts,
+            self.carddatabase,
+            self.rarity_sorted_list,
+            self.card_data,
+        ) = load_data()
+
+    def get_card_data(self):
+        return self.carddatabase, self.rarity_sorted_list, self.card_data
+
+    def get_comparison_data(self, character, vs_upgrade):
+        return filter_data(self.comparison_counts, character, vs_upgrade)
+
+
+class FullDatasetProvider(DataProvider):
+    """Query only the required arrays from the memory-mapped aggregate store."""
+
+    def __init__(self, directory):
+        self.store = CardAggregateStore(directory)
+        self.carddatabase, self.rarity_sorted_list, self.metadata = load_card_data()
+        self.metadata["color"] = self.metadata["color"].str.replace(
+            "+1", "", regex=False
+        )
+        self.known_cards = set(zip(self.metadata["color"], self.metadata["name"]))
+        self.characters = {
+            _character_name(name): name for name in self.store.characters
+        }
+        self.pair_cache = {}
+        self.cache_lock = Lock()
+        self.card_data = None
+
+    def get_card_data(self):
+        if self.card_data is not None:
+            return self.carddatabase, self.rarity_sorted_list, self.card_data
+
+        statistics = {}
+        array_names = [
+            f"{pool}_{stat}"
+            for pool in ("colored", "colorless")
+            for stat in ("offered", "picked", "picked_win")
+        ]
+
+        for store_character in self.store.characters:
+            character = _character_name(store_character)
+            counts = self.store.aggregate_arrays(array_names, character=store_character)
+
+            for pool, color in (("colored", character), ("colorless", "colorless")):
+                for index, name in enumerate(self.store.card_names(store_character, pool)):
+                    for upgrade in (0, 1):
+                        card_name = name + "+1" if upgrade else name
+                        key = (color, card_name)
+                        if key not in self.known_cards:
+                            continue
+
+                        totals = statistics.setdefault(key, [0, 0, 0])
+                        for offset, stat in enumerate(("offered", "picked", "picked_win")):
+                            totals[offset] += int(
+                                counts[f"{pool}_{stat}"][upgrade, index]
+                            )
+
+        self.card_data = self.metadata.copy()
+        for index, row in self.card_data.iterrows():
+            offered, picked, wins = statistics.get(
+                (row["color"], row["name"]), (0, 0, 0)
+            )
+            self.card_data.at[index, "total_offers"] = offered
+            self.card_data.at[index, "total_picks"] = picked
+            self.card_data.at[index, "pickrate"] = picked / offered if offered else 0.0
+            self.card_data.at[index, "winrate"] = wins / picked if picked else 0.0
+
+        return self.carddatabase, self.rarity_sorted_list, self.card_data
+
+    def _get_pair_counts(self, character):
+        with self.cache_lock:
+            if character in self.pair_cache:
+                return self.pair_cache[character]
+
+            if character == "colorless":
+                pair_counts = None
+                for store_character in self.store.characters:
+                    counts = self.store.aggregate_arrays(
+                        ["colorless_pair_counts"], character=store_character
+                    )["colorless_pair_counts"]
+                    if pair_counts is None:
+                        pair_counts = counts
+                    else:
+                        pair_counts += counts
+                names = self.store.card_names(self.store.characters[0], "colorless")
+            else:
+                store_character = self.characters[character]
+                pair_counts = self.store.aggregate_arrays(
+                    ["colored_pair_counts"], character=store_character
+                )["colored_pair_counts"]
+                names = self.store.card_names(store_character, "colored")
+
+            indices = [
+                i for i, name in enumerate(names) if (character, name) in self.known_cards
+            ]
+            self.pair_cache[character] = (
+                pair_counts, [names[i] for i in indices], indices
+            )
+            return self.pair_cache[character]
+
+    def get_comparison_data(self, character, vs_upgrade):
+        pair_counts, names, indices = self._get_pair_counts(character)
+        upgraded = vs_upgrade == "on"
+        selected = np.ix_(indices, indices)
+
+        wins = pair_counts[0, int(upgraded)][selected]
+        losses = pair_counts[int(upgraded), 0][selected].T
+        sample_size = wins + losses
+
+        # Same-base-card comparisons cannot occur in a reward. Keep the
+        # diagonal free for a different statistic in a future visualization.
+        valid = (sample_size > 0) & ~np.eye(len(names), dtype=bool)
+        picked_indices, rejected_indices = np.nonzero(valid)
+
+        return pd.DataFrame({
+            "picked": [names[i] for i in picked_indices],
+            "not_picked": [
+                names[i] + ("+1" if upgraded else "") for i in rejected_indices
+            ],
+            "count": wins[valid],
+            "times_picked_then_offered": sample_size[valid],
+            "pickrate": wins[valid] / sample_size[valid],
+        })
+
+
+def create_data_provider(source, location=None):
+    if source == "smalldataset":
+        if location is not None:
+            raise ValueError("smalldataset does not take --location")
+        return SmallDatasetProvider()
+    if source == "fulldataset":
+        if location is None:
+            raise ValueError("fulldataset requires --location")
+        return FullDatasetProvider(location)
+    if source == "remotedataset":
+        if location is None:
+            raise ValueError("remotedataset requires --location")
+        raise NotImplementedError("remotedataset is not implemented yet")
+    raise ValueError(f"Unknown data source: {source}")
