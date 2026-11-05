@@ -28,9 +28,11 @@ def load_card_data(data_dir=None):
         RARITY_TYPES, ordered=True
     )
     cards = cards.sort_values(["rarity", "name"])
+    
+    
+    
 
-    return cards, pd.unique(cards["name"]).tolist(), card_data
-
+    return cards, pd.unique(cards["name"]).tolist(), card_data, 
 
 def load_data(data_dir=None):
     """Load the original small comparison dataset and card metadata."""
