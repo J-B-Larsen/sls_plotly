@@ -4,15 +4,26 @@ import plotly.express as px
 import sls_plotly.constants as constants
 
 
-def create_connected_scatterplot(mock_data, patch_range=(1, 10), card_select=None):
-    
 
+def create_connected_scatterplot(data, patch_range=(1, 10), card_select=None, build_versions="main"):
+    if build_versions == "main":
+        patches = constants.main_versions
+    elif build_versions == "beta":
+        patches = constants.beta_versions
+    else:
+        patches = constants.build_versions
 
-    
-    filtered_data = mock_data[
-        mock_data["patch"].between(constants.build_versions[patch_range[0]], constants.build_versions[patch_range[1]])
+    version_indices = {
+        version: index for index, version in enumerate(patches)
+    }
+    patch_indices = data["patch"].map(version_indices)
+    filtered_data = data[
+        patch_indices.between(*patch_range)
     ]
-
+    
+    print(f"Filtered data for patches {patch_range}:")
+    print(filtered_data)
+    
     fig = px.line(
         filtered_data,
         x="pickrate",
@@ -20,13 +31,12 @@ def create_connected_scatterplot(mock_data, patch_range=(1, 10), card_select=Non
         color="card",
         line_group="card",
         markers=True,
+        hover_data=["patch"],
         range_x=[0, 100],
-        range_y=[0, 100],
-   
-    
+        range_y=[0, 100],    
     )
 
-    last_point = constants.build_versions[patch_range[1]]
+    last_point = patches[patch_range[1]]
 
     fig.add_trace(go.Scatter(
         x=filtered_data[filtered_data["patch"] == last_point]["pickrate"],
@@ -51,5 +61,6 @@ def create_connected_scatterplot(mock_data, patch_range=(1, 10), card_select=Non
             else:
                 trace.marker.size = 4.0
                 trace.line.width = 2.0
-                trace.opacity = 0.5
+                trace.opacity = 0.1
+                trace.line.color = "lightgray"
     return fig

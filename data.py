@@ -29,10 +29,19 @@ def load_card_data(data_dir=None):
     )
     cards = cards.sort_values(["rarity", "name"])
     
-    
-    
-
     return cards, pd.unique(cards["name"]).tolist(), card_data, 
+
+def load_patch_notes(data_dir=None):
+    """Load the card changes dataset."""
+    if data_dir is None:
+        data_dir = Path(__file__).resolve().parent
+    else:
+        data_dir = Path(data_dir)
+
+    with (data_dir / "card_changes.json").open() as file:
+        card_changes = pd.DataFrame(json.load(file))
+
+    return card_changes
 
 def load_data(data_dir=None):
     """Load the original small comparison dataset and card metadata."""

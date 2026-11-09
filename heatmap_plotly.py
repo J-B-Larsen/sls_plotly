@@ -43,14 +43,14 @@ def parse_args():
 if __name__ == "__main__":
     args = parse_args()
     provider = create_data_provider(args.datasource, args.location)
+    data_source = args.datasource
 else:
     provider = create_data_provider("smalldataset")
+    data_source = "smalldataset"
 
-carddatabase, rarity_sorted_list, card_data = provider.get_card_data()
+carddatabase, rarity_sorted_list, card_data, patch_notes = provider.get_card_data()
 
-project_root = Path(__file__).resolve().parent.parent
-card_changes = pd.read_json(project_root / "card_changes.json", orient="records")
-mock_data = pd.read_json(project_root / "mock_data.json")
+
 
 card_data["color"] =card_data["color"].str.replace("+1", "", regex=False)
 
@@ -212,11 +212,53 @@ def update_parallel(clickData):
 @app.callback(
     Output("connected_scatterplot", "figure"),
     Input("patch-range", "value"),
-    Input("card-select", "value")
+    Input("card-select", "value"),
+    Input("character-dropdown_connected_scatterplot", "value"),
+    Input("patch-data-dropdown", "value")
 )
-def update_connected_scatterplot(patch_range, card_select):
+def update_connected_scatterplot(patch_range, card_select, character, patches):
     """Update the connected scatter plot."""
-    return create_connected_scatterplot(mock_data, patch_range=patch_range, card_select=card_select)
+    patch_data = provider.get_comparison_per_patch(character,build_versions=patches)
+    
+    
+    return create_connected_scatterplot(patch_data, patch_range=patch_range, card_select=card_select, build_versions=patches)
+
+
+@app.callback(
+    Output("patch-range", "marks"),
+    Output("patch-range", "value"),
+    Output("patch-range", "max"),
+    Input("patch-data-dropdown", "value")
+)
+def update_patch_slider(patch_type):
+
+    if patch_type == "main":
+        patches = constants.main_versions
+    elif patch_type == "beta":
+        patches = constants.beta_versions
+    else:
+        patches = constants.build_versions
+
+    max_patch = len(patches) - 1
+
+    marks = {
+        i: {
+            "label": patches[i],
+            "style": {
+                "transform": "rotate(90deg)",
+                "fontSize": "10px",
+                "transformOrigin": "top left",
+                "whiteSpace": "nowrap",
+                "marginTop": "10px",
+            },
+        }
+        for i in range(len(patches))
+    }
+
+    value = [max_patch, max_patch]
+
+    return marks, value, max_patch
+    
 
 
 @app.callback(
@@ -228,64 +270,26 @@ def update_patch_notes(card_select):
     if card_select is None:
         return "## Patch notes viewer\n\nThis is where the patch notes will be displayed."
     
-    # Filter the card_changes DataFrame for the selected card
-    card_changes_filtered = card_changes[card_changes['name'] == card_select]
+    # Filter the patch_notes DataFrame for the selected card
+    patch_notes_filtered = patch_notes[patch_notes['name'] == card_select]
     
     
-    if card_changes_filtered.empty:
+    if patch_notes_filtered.empty:
         return f"## Patch notes for {card_select}\n\nNo patch notes available for this card."
     
     # Create a markdown string with the patch notes
     patch_notes_md = f"## Patch notes for {card_select}\n\n"
-    number_of_patches = len(card_changes_filtered)
+    number_of_patches = len(patch_notes_filtered)
     for n in range(number_of_patches):
-        patch_notes_md += f"### Patch {card_changes_filtered['changes'].iloc[n]['patch']}\n"
-        patch_notes_md += f"Release Date: {card_changes_filtered['changes'].iloc[n]['release_date']}\n\n"
-        for line in card_changes_filtered['changes'].iloc[n]['lines']:
+        patch_notes_md += f"### Patch {patch_notes_filtered['changes'].iloc[n]['patch']}\n"
+        patch_notes_md += f"Release Date: {patch_notes_filtered['changes'].iloc[n]['release_date']}\n\n"
+        for line in patch_notes_filtered['changes'].iloc[n]['lines']:
             patch_notes_md += f"- {line}\n"
     
     
     return patch_notes_md
 
-@app.callback(
-    Output("patch-notes-lastest", "children"),
-    Input("patch-range", "value"),
 
-)
-def update_patch_notes_latest(patch_range):
-    if not patch_range or len(patch_range) < 2:
-        return "## Latest patch notes\n\nSelect a patch range to view the latest patch notes."
-
-    selected_patch_date = datetime.strptime(
-        constants.build_versions[patch_range[1]].split("v", 1)[0],
-        "%Y-%m-%d",
-    )
-    dated_changes = card_changes.copy()
-    dated_changes["_release_date"] = dated_changes["changes"].map(
-        lambda change: datetime.strptime(change["date"], "%d-%m-%Y")
-    )
-    dated_changes = dated_changes[
-        dated_changes["_release_date"] <= selected_patch_date
-    ]
-
-    if dated_changes.empty:
-        return (
-            f"## Latest patch notes through {constants.build_versions[patch_range[1]]}"
-            "\n\nNo patch notes are available for this patch range."
-        )
-
-    latest_date = dated_changes["_release_date"].max()
-    latest_changes = dated_changes[dated_changes["_release_date"] == latest_date]
-    latest_patch = latest_changes.iloc[0]["changes"]
-    patch_notes_md = (
-        f"## Latest patch notes: {latest_patch['patch']}\n\n"
-        f"Release Date: {latest_patch['release_date']}\n\n"
-    )
-    for change in latest_changes["changes"]:
-        for line in change["lines"]:
-            patch_notes_md += f"- {line}\n"
-
-    return patch_notes_md
 
 
 if __name__ == "__main__":

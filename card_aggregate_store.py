@@ -440,6 +440,77 @@ class CardAggregateStore:
             }
         )
 
+    def card_stats(
+        self,
+        counts: ContextCounts | Mapping[str, np.ndarray],
+        *,
+        character: str,
+        card: str,
+        pool: str = "colored",
+        upgraded: bool | None = None,
+    ) -> dict[str, object]:
+        """Return counts and rates for one card as a plain dictionary."""
+        card_stats = self.card_stats_dataframe(
+            counts,
+            character=character,
+            pool=pool,
+            upgraded=upgraded,
+        )
+        matching = card_stats.loc[card_stats["card"] == card]
+        if matching.empty:
+            raise ValueError(f"Unknown card for {pool} pool: {card}")
+
+        return matching.iloc[0].to_dict()
+
+    def card_stats_per_patch(
+        self,
+        *,
+        character: str,
+        card: str,
+        pool: str = "colored",
+        upgraded: bool | None = None,
+        versions: str | Iterable[str] | None = None,
+        ascensions: int | Iterable[int] | None = None,
+        act_segments: int | Iterable[int] | None = None,
+        hp_buckets: int | Iterable[int] | None = None,
+    ):
+        """Return one row of statistics for the card at each selected patch."""
+        import pandas as pd
+
+        selected_versions = self._version_indices(versions)
+        rows = []
+        for version_index in selected_versions:
+            version = self.versions[version_index]
+            counts = self.aggregate(
+                character=character,
+                versions=[version],
+                ascensions=ascensions,
+                act_segments=act_segments,
+                hp_buckets=hp_buckets,
+            )
+            row = self.card_stats(
+                counts,
+                character=character,
+                card=card,
+                pool=pool,
+                upgraded=upgraded,
+            )
+            row["patch"] = version
+            rows.append(row)
+
+        columns = [
+            "patch",
+            "card",
+            "offered",
+            "picked",
+            "picked_win",
+            "picked_heart_win",
+            "pick_rate",
+            "win_rate_when_picked",
+            "heart_win_rate_when_picked",
+        ]
+        return pd.DataFrame(rows, columns=columns)
+
     def preference_dataframe(
         self,
         counts: ContextCounts | Mapping[str, np.ndarray],
@@ -501,3 +572,5 @@ class CardAggregateStore:
                 "preference": preference[keep],
             }
         )
+        
+        

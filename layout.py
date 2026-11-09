@@ -5,6 +5,7 @@ import sls_plotly.constants as constants
 
 
 CHARACTERS = ["silent", "watcher", "defect", "ironclad", "colorless"]
+UPPERCASE_CHARACTERS = ["THE_SILENT", "WATCHER", "DEFECT", "IRONCLAD", "COLORLESS"]
 
 
 
@@ -157,9 +158,35 @@ def create_layout(card_data):
                                                         .unique()
                                                         .tolist()
                                                     ],
+                                                    placeholder="Select a card",                                                    
+                                                ),
+                                                html.Div(
+                                                [
+                                                    html.Label("Character"),
+                                                    dcc.Dropdown(
+                                                        options=UPPERCASE_CHARACTERS,
+                                                        value="THE_SILENT",
+                                                        id="character-dropdown_connected_scatterplot",
+                                                    ),
+                                                ],
+                                                className="filter-control",
+                                                ),
+                                                html.Div(
+                                                [
+                                                    html.Label("Patch data"),
+                                                    dcc.RadioItems(
+                                                        options=["main", "beta","all"],
+                                                        value="main",
+                                                        id="patch-data-dropdown",
+
+                                                    ),
+                                                    
+                                                ],
+                                                className="filter-control",
                                                 ),
                                             ],
-                                            className="chart-card search-control",
+                                            className="controls-panel",
+                                            
                                         ),
                                 html.Div(
                                     className="top-row-graphs",
@@ -198,9 +225,6 @@ def create_layout(card_data):
                                                 dcc.Markdown(id="patch-notes-card", className="patch-note-viewer-container", children=
                                                     "## Patch notes viewer\n\nThis is where the patch notes will be displayed."
                                                 ),
-                                                dcc.Markdown(id="patch-notes-lastest", className="patch-note-viewer-container", children=
-                                                    "## Patch notes viewer\n\nThis is where the patch notes will be displayed."
-                                                )
                                             ],
                                         ),
                                         
