@@ -21,8 +21,6 @@ def create_connected_scatterplot(data, patch_range=(1, 10), card_select=None, bu
         patch_indices.between(*patch_range)
     ]
     
-    print(f"Filtered data for patches {patch_range}:")
-    print(filtered_data)
     
     fig = px.line(
         filtered_data,
