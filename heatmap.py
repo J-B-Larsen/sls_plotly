@@ -17,10 +17,12 @@ def create_heatmap(
             x=filtered["picked"],
             y=filtered["not_picked"],
             colorscale="BrBG",
+            customdata=filtered["times_picked_then_offered"],
             hovertemplate=(
                 "X: %{x}<br>"
                 "Y: %{y}<br>"
                 "pickrate: %{z:.3f}<br>"
+                "sample size: %{customdata:,}<br>"
                 "<extra></extra>"
             ),
             

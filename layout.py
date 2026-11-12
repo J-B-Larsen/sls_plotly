@@ -111,7 +111,7 @@ def create_layout(card_data):
                                             ],
                                         ),
                                         dcc.Dropdown(
-                                            id="card-select",
+                                            id="card-select-explorer",
                                             options=[
                                                 {"label": i, "value": i}
                                                 for i in card_data["name"]
@@ -151,7 +151,7 @@ def create_layout(card_data):
                                                     ],
                                                 ),
                                                 dcc.Dropdown(
-                                                    id="card-select",
+                                                    id="card-select-over-time",
                                                     options=[
                                                         {"label": i, "value": i}
                                                         for i in card_data["name"]

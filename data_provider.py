@@ -75,6 +75,7 @@ class FullDatasetProvider(DataProvider):
             _character_name(name): name for name in self.store.characters
         }
         self.pair_cache = {}
+        self.patch_cache = {}
         self.cache_lock = Lock()
         self.card_data = None
         
@@ -197,8 +198,13 @@ class FullDatasetProvider(DataProvider):
             versions = constants.beta_versions
         else:
             versions = constants.build_versions
-        
-        
+
+        cache_key = (store_character, tuple(versions))
+        with self.cache_lock:
+            cached = self.patch_cache.get(cache_key)
+        if cached is not None:
+            return cached
+
         for version in self.store.versions:
             if version not in versions:
                 continue
@@ -237,7 +243,10 @@ class FullDatasetProvider(DataProvider):
                     }
                 )
 
-        return pd.DataFrame(rows)
+        result = pd.DataFrame(rows)
+        with self.cache_lock:
+            self.patch_cache.setdefault(cache_key, result)
+            return self.patch_cache[cache_key]
     
 
 def create_data_provider(source, location=None):

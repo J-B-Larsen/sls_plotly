@@ -188,7 +188,7 @@ def update_heatmap_hover(hoverData, order_data):
 @app.callback(
     Output("pick/winrate", "figure"),
     Input("character-dropdown1", "value"),
-    Input("card-select", "value"),
+    Input("card-select-explorer", "value"),
 )
 def update_pick_winrate(character1, card_select):
     """Update the pick/winrate scatter plot."""
@@ -212,7 +212,7 @@ def update_parallel(clickData):
 @app.callback(
     Output("connected_scatterplot", "figure"),
     Input("patch-range", "value"),
-    Input("card-select", "value"),
+    Input("card-select-over-time", "value"),
     Input("character-dropdown_connected_scatterplot", "value"),
     Input("patch-data-dropdown", "value")
 )
@@ -263,7 +263,7 @@ def update_patch_slider(patch_type):
 
 @app.callback(
     Output("patch-notes-card", "children"),
-    Input("card-select", "value")
+    Input("card-select-over-time", "value")
 )
 def update_patch_notes(card_select):
     """Update the patch notes viewer based on the selected card."""

@@ -20,9 +20,6 @@ def load_card_data(data_dir=None):
         card_data = pd.DataFrame(json.load(file))
 
     cards = pd.DataFrame(card_data, columns=["name", "color", "rarity"])
-    upgraded = cards.copy()
-    upgraded["name"] = upgraded["name"] + "+1"
-    cards = pd.concat([cards, upgraded], ignore_index=True)
     cards["rarity"] = cards["rarity"].astype("category")
     cards["rarity"] = cards["rarity"].cat.set_categories(
         RARITY_TYPES, ordered=True
