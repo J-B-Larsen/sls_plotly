@@ -36,7 +36,7 @@ def create_layout(card_data):
                                     [
                                         html.Div(
                                             [
-                                                html.Label("Character"),
+                                                html.Label("Card pool"),
                                                 dcc.Dropdown(
                                                     options=CHARACTERS,
                                                     value="silent",
@@ -148,21 +148,25 @@ def create_layout(card_data):
                                                 html.Div(
                                                     children=[
                                                         html.H2("Search for a card "),
+                                                        dcc.Dropdown(
+                                                            id="card-select-over-time",
+                                                            options=[
+                                                                {"label": i, "value": i}
+                                                                for i in card_data.loc[
+                                                                    card_data["color"] == "silent",
+                                                                    "name",
+                                                                ]
+                                                                .unique()
+                                                                .tolist()
+                                                            ],
+                                                            placeholder="Select a card",
+                                                        ),
                                                     ],
-                                                ),
-                                                dcc.Dropdown(
-                                                    id="card-select-over-time",
-                                                    options=[
-                                                        {"label": i, "value": i}
-                                                        for i in card_data["name"]
-                                                        .unique()
-                                                        .tolist()
-                                                    ],
-                                                    placeholder="Select a card",                                                    
+                                                    className="search-control",
                                                 ),
                                                 html.Div(
                                                 [
-                                                    html.Label("Character"),
+                                                    html.Label("Card pool"),
                                                     dcc.Dropdown(
                                                         options=UPPERCASE_CHARACTERS,
                                                         value="THE_SILENT",
@@ -189,10 +193,10 @@ def create_layout(card_data):
                                             
                                         ),
                                 html.Div(
-                                    className="top-row-graphs",
+                                    className="top-row-graphs balance-over-time-graphs",
                                     children=[
                                         html.Div(
-                                            className=" connected_scatterplot-container",
+                                            className="connected_scatterplot-container",
                                             children=[
                                                 dcc.Graph(id="connected_scatterplot"),
                                                 dcc.RangeSlider(
@@ -254,4 +258,5 @@ def create_layout(card_data):
                 ),
             ),
         ],
+        id="app-container",
     )

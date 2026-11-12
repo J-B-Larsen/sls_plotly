@@ -23,11 +23,13 @@ def parallel(
 
     card1_name = card1["name"].iloc[0]
     card2_name = card2["name"].iloc[0]
-    card_names = [
-        f"{card1_name} (pick {card1_pickrate:.1%}, win {card1_winrate:.1%})"
-    ] * 3 + [
-        f"{card2_name} (pick {card2_pickrate:.1%}, win {card2_winrate:.1%})"
-    ] * 3
+    card1_label = (
+        f"{card1_name}<br>(pick {card1_pickrate:.1%}, win {card1_winrate:.1%})"
+    )
+    card2_label = (
+        f"{card2_name}<br>(pick {card2_pickrate:.1%}, win {card2_winrate:.1%})"
+    )
+    card_names = [card1_label] * 3 + [card2_label] * 3
     pick_status = ["Picked", "Picked", "Skipped"] * 2
     outcomes = ["Won", "Lost", "Skipped"] * 2
     counts = [
@@ -52,7 +54,13 @@ def parallel(
         data=[
             go.Parcats(
                 dimensions=[
-                    dict(label="Card (pick rate, win rate)", values=card_names),
+                    dict(
+                        label="Card",
+                        values=card_names,
+                        categoryorder="array",
+                        categoryarray=[card1_label, card2_label],
+                        ticktext=[card1_name, card2_name],
+                    ),
                     dict(label="Decision", values=pick_status),
                     dict(label="Result", values=outcomes),
                 ],
@@ -72,6 +80,16 @@ def parallel(
             ),
         ]
     )
-    
+
+    # Keep the full card metrics as the underlying category values, but render
+    # only the card names beside the first dimension. This keeps the metrics
+    # available to Plotly while avoiding a large fixed left margin.
+    figure.update_traces(
+        tickfont=dict(size=11),
+        labelfont=dict(size=11),
+    )
+    figure.update_layout(
+        margin=dict(l=92, r=12, t=50, b=20),
+    )
 
     return figure

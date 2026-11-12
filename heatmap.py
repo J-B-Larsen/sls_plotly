@@ -29,14 +29,23 @@ def create_heatmap(
         )
     )
 
-    figure.update_xaxes(categoryorder="array", categoryarray=card_order_x)
-    figure.update_yaxes(categoryorder="array", categoryarray=card_order_y,scaleanchor="x",
-    scaleratio=1)
+    figure.update_xaxes(
+        categoryorder="array",
+        categoryarray=card_order_x,
+        automargin=True,
+    )
+    figure.update_yaxes(
+        categoryorder="array",
+        categoryarray=card_order_y,
+        scaleanchor="x",
+        scaleratio=1,
+        automargin=True,
+    )
     figure.update_layout(
         title="Card comparison heatmap",
-        xaxis=dict(side="top", tickangle=-45, tickfont=dict(size=10)),
-        yaxis=dict(autorange="reversed", tickfont=dict(size=10)),
-        margin=dict(t=175, l=0, r=0, b=0),
+        xaxis=dict(side="top", tickangle=-45, tickfont=dict(size=10), automargin=True),
+        yaxis=dict(autorange="reversed", tickfont=dict(size=10), automargin=True),
+        margin=dict(t=175, l=20, r=20, b=20),
         autosize=True,
     )
     ### should be updated in the in the updata function to highlight the hovered card and selected card

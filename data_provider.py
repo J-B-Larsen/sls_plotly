@@ -180,14 +180,18 @@ class FullDatasetProvider(DataProvider):
     def get_comparison_per_patch(self, selected_character="THE_SILENT", build_versions="main"):
         """Return card pick and win rates for every stored build version."""
         selected_character = _character_name(selected_character)
-        try:
-            store_character = self.characters[selected_character]
-        except KeyError as error:
-            raise ValueError(f"Unknown character: {selected_character}") from error
+        if selected_character == "colorless":
+            store_characters = self.store.characters
+            pool = "colorless"
+        else:
+            try:
+                store_characters = [self.characters[selected_character]]
+            except KeyError as error:
+                raise ValueError(f"Unknown character: {selected_character}") from error
+            pool = "colored"
 
         array_names = [
             f"{pool}_{stat}"
-            for pool in ("colored", "colorless")
             for stat in ("offered", "picked", "picked_win")
         ]
         rows = []
@@ -199,37 +203,47 @@ class FullDatasetProvider(DataProvider):
         else:
             versions = constants.build_versions
 
-        cache_key = (store_character, tuple(versions))
+        cache_key = (selected_character, tuple(versions))
         with self.cache_lock:
             cached = self.patch_cache.get(cache_key)
         if cached is not None:
             return cached
 
+        names = self.store.card_names(store_characters[0], pool)
         for version in self.store.versions:
             if version not in versions:
                 continue
+
+            counts = None
+            for store_character in store_characters:
+                character_counts = self.store.aggregate_arrays(
+                    array_names,
+                    character=store_character,
+                    versions=[version],
+                )
+                if counts is None:
+                    counts = character_counts
+                else:
+                    for name in array_names:
+                        counts[name] += character_counts[name]
+
             statistics = {}
-            counts = self.store.aggregate_arrays(
-                array_names,
-                character=store_character,
-                versions=[version],
-            )
-            character = _character_name(store_character)
-            names = self.store.card_names(store_character, "colored")
             for index, name in enumerate(names):
                 for upgrade in (0, 1):
                     card_name = name + "+1" if upgrade else name
-                    key = (character, card_name)
+                    key = (selected_character, card_name)
                     if key not in self.known_cards:
                         continue
 
                     totals = statistics.setdefault(key, [0, 0, 0])
                     for offset, stat in enumerate(("offered", "picked", "picked_win")):
                         totals[offset] += int(
-                            counts[f"colored_{stat}"][upgrade, index]
+                            counts[f"{pool}_{stat}"][upgrade, index]
                         )
 
-            selected_cards = self.metadata[self.metadata["color"] == character]
+            selected_cards = self.metadata[
+                self.metadata["color"] == selected_character
+            ]
             for _, card in selected_cards.iterrows():
                 offered, picked, wins = statistics.get(
                     (card["color"], card["name"]), (0, 0, 0)
@@ -247,6 +261,7 @@ class FullDatasetProvider(DataProvider):
         with self.cache_lock:
             self.patch_cache.setdefault(cache_key, result)
             return self.patch_cache[cache_key]
+
     
 
 def create_data_provider(source, location=None):

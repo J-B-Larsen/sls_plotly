@@ -7,7 +7,7 @@ from pathlib import Path
 import pandas as pd
 
 
-from dash import Dash, Input, Output, Patch, State, no_update
+from dash import Dash, Input, Output, State
 import plotly.graph_objects as go
 
 if __package__ in (None, ""):
@@ -105,9 +105,8 @@ def update_card_order(character1, vs_upgrade, sort_order):
     Input("comparison-heatmap", "clickData"),
     State("character-dropdown1", "value"),
     State("vs-upgrade-radio", "value"),
-    State("comparison-heatmap", "hoverData"),
 )
-def update_heatmap(order_data, clickData, character1, vs_upgrade, hoverData):
+def update_heatmap(order_data, clickData, character1, vs_upgrade):
     """Update the heatmap using the cached card order."""
     filtered = provider.get_comparison_data(character1, vs_upgrade)
     if filtered.empty or not order_data:
@@ -133,55 +132,7 @@ def update_heatmap(order_data, clickData, character1, vs_upgrade, hoverData):
         ## popperly adding lines at every tick should be done in the heatmap function, but for now this is a quick fix
         add_rarity_lines(heatmap, card_order_x, carddatabase)
 
-    x_ticktext, y_ticktext = _hover_ticktext(
-        hoverData, card_order_x, card_order_y
-    )
-    heatmap.update_xaxes(ticktext=x_ticktext, tickvals=card_order_x)
-    heatmap.update_yaxes(ticktext=y_ticktext, tickvals=card_order_y)
-
     return heatmap
-
-
-def _hover_ticktext(hoverData, card_order_x, card_order_y):
-    """Build axis labels with the currently hovered cards emphasized."""
-    hovered_card_x = hovered_card_y = None
-    if hoverData and hoverData.get("points"):
-        hovered_point = hoverData["points"][0]
-        hovered_card_x = hovered_point.get("x")
-        hovered_card_y = hovered_point.get("y")
-
-    return (
-        [
-            f"<b>{card}</b>" if card == hovered_card_x else card
-            for card in card_order_x
-        ],
-        [
-            f"<b>{card}</b>" if card == hovered_card_y else card
-            for card in card_order_y
-        ],
-    )
-
-
-@app.callback(
-    Output("comparison-heatmap", "figure", allow_duplicate=True),
-    Input("comparison-heatmap", "hoverData"),
-    State("card-order-store", "data"),
-    prevent_initial_call=True,
-)
-def update_heatmap_hover(hoverData, order_data):
-    """Update only heatmap axis labels when the hovered cell changes."""
-    if not order_data:
-        return no_update
-
-    x_ticktext, y_ticktext = _hover_ticktext(
-        hoverData, order_data["x"], order_data["y"]
-    )
-    figure_patch = Patch()
-    figure_patch["layout"]["xaxis"]["ticktext"] = x_ticktext
-    figure_patch["layout"]["xaxis"]["tickvals"] = order_data["x"]
-    figure_patch["layout"]["yaxis"]["ticktext"] = y_ticktext
-    figure_patch["layout"]["yaxis"]["tickvals"] = order_data["y"]
-    return figure_patch
 
     
     
@@ -207,6 +158,29 @@ def update_parallel(clickData):
         selected_card = clickData["points"][0]
 
     return parallel(card_data, selected_card)
+
+
+@app.callback(
+    Output("card-select-over-time", "options"),
+    Output("card-select-over-time", "value"),
+    Input("character-dropdown_connected_scatterplot", "value"),
+    State("card-select-over-time", "value"),
+)
+def update_over_time_card_options(character, selected_card):
+    """Limit the over-time card selector to the selected card pool."""
+    color = character.lower()
+    if color == "the_silent":
+        color = "silent"
+
+    cards = (
+        card_data.loc[card_data["color"] == color, "name"]
+        .drop_duplicates()
+        .tolist()
+    )
+    options = [{"label": card, "value": card} for card in cards]
+    if selected_card not in cards:
+        selected_card = None
+    return options, selected_card
 
 
 @app.callback(

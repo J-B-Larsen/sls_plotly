@@ -20,13 +20,14 @@ body {
 }
 
 #app-container {
-    width: min(1800px, 100%);
-    margin: 0 auto;
-    padding: 28px clamp(16px, 3vw, 48px) 48px;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 24px clamp(18px, 2vw, 36px) 40px;
 }
 
 #top-row {
-    margin: 12px 12px 24px 12px ;
+    margin: 0 0 18px;
 }
 
 #top-row h1 {
@@ -38,7 +39,8 @@ body {
 
 
 
-#controls-panel {
+#controls-panel,
+.controls-panel {
     display: flex;
     flex-wrap: wrap;
     gap: 18px;
@@ -63,7 +65,8 @@ body {
 }
 
 .control-label,
-#controls-panel label {
+#controls-panel label,
+.controls-panel label {
     display: flex;
     margin-bottom: 8px;
     color: var(--muted-text);
@@ -97,16 +100,20 @@ body {
 
 .heatmap-graphs {
     display: grid;
-    grid-template-columns: minmax(0, 1.35fr) minmax(360px, 0.9fr);
-    gap: 12px;
+    grid-template-columns: minmax(0, 2.1fr) minmax(420px, 1fr);
+    gap: 16px;
     align-items: start;
 }
+
 .top-row-graphs {
     display: grid;
-    grid-template-columns: minmax(0, 1.35fr) minmax(50%, 0.9fr);
-
-    gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
     align-items: start;
+}
+
+.balance-over-time-graphs {
+    grid-template-columns: minmax(0, 2fr) minmax(340px, 1fr);
 }
 
 
@@ -126,6 +133,7 @@ body {
 .heatmap-graph-container {
     aspect-ratio: 1 / 1;
     min-height: 0;
+    height: auto;
 }
 
 .heatmap-graph-container .dash-graph {
@@ -136,9 +144,6 @@ body {
 .connected_scatterplot-container {
     aspect-ratio: 1 / 1;
     min-height: 0;
-    max-height: 80%;
-
-
 }
 
 .connected_scatterplot-container .dash-graph {
@@ -154,8 +159,7 @@ body {
 }
 
 .sankey-graph-container {
-    aspect-ratio: 1 / 1;
-    min-height: 430px;
+    min-height: 520px;
 }
 .scatter-graph-container {
     aspect-ratio: 1 / 1;
@@ -183,13 +187,8 @@ body {
 }
 
 
-.sankey-graph-container {
-    aspect-ratio: 1 / 1;
-    min-height: 430px;
-}
-
 .sankey-graph-container .dash-graph {
-    height: 430px !important;
+    height: 520px !important;
 }
 
 .chart-card .dash-graph,
@@ -203,17 +202,14 @@ body {
     min-height: 0;
 }
 
-@media (max-width: 1050px) {
-    #top-row-graphs {
+@media (max-width: 1150px) {
+    .heatmap-graphs,
+    .balance-over-time-graphs {
         grid-template-columns: 1fr;
     }
 
     .heatmap-graph-container {
-        min-height: 0;
-    }
-
-    .heatmap-graph-container .dash-graph {
-        height: 100% !important;
+        width: 100%;
     }
 }
 
@@ -222,7 +218,8 @@ body {
         padding: 20px 10px 32px;
     }
 
-    #controls-panel {
+    #controls-panel,
+    .controls-panel {
         padding: 14px;
     }
 
@@ -231,4 +228,11 @@ body {
         flex-basis: 100%;
         min-width: 0;
     }
+}
+
+/* Heatmap axis emphasis is handled directly in the browser so hovering does
+   not trigger a Dash callback or a Plotly figure redraw. */
+#comparison-heatmap .heatmap-axis-hover {
+    fill: var(--text) !important;
+    font-weight: 800 !important;
 }
