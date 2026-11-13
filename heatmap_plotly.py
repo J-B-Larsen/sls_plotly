@@ -65,17 +65,44 @@ app.layout = create_layout(card_data)
 def update_character_performance(_graph_id):
     return character_performance(performance_data)
 """
+
+@app.callback(
+    Output("preference-version-control", "style"),
+    Output("version-comparison-controls", "style"),
+    Output("comparison-heatmap", "clickData"),
+    Input("heatmap-view-mode", "value"),
+)
+def toggle_version_controls(mode):
+    if mode == "difference":
+        return {"display": "none"}, {"display": "flex"}, None
+    return {}, {"display": "none"}, None
+
+
+def selected_version(value):
+    """Translate the UI's All versions option to the provider convention."""
+    return None if value == "all" else value
+
+
+def version_label(value):
+    return "All versions" if value == "all" else value
+
+
 @app.callback(
     Output("card-order-store", "data"),
     Input("character-dropdown1", "value"),
     Input("picked-upgrade-radio", "value"),
     Input("not-picked-upgrade-radio", "value"),
     Input("Sort_order", "value"),
+    Input("heatmap-view-mode", "value"),
+    Input("heatmap-preference-version", "value"),
 )
-def update_card_order(character1, picked_upgrade, not_picked_upgrade, sort_order):
+def update_card_order(
+    character1, picked_upgrade, not_picked_upgrade, sort_order, mode, preference_version
+):
     """Calculate card ordering only when an ordering input changes."""
+    versions = selected_version(preference_version) if mode == "preference" else None
     filtered = provider.get_comparison_data(
-        character1, picked_upgrade, not_picked_upgrade
+        character1, picked_upgrade, not_picked_upgrade, versions=versions
     )
     card_order_x, card_order_y = get_card_order(
         filtered,
@@ -98,25 +125,65 @@ def update_card_order(character1, picked_upgrade, not_picked_upgrade, sort_order
     Output("comparison-heatmap", "figure"),
     Input("card-order-store", "data"),
     Input("comparison-heatmap", "clickData"),
+    Input("heatmap-view-mode", "value"),
+    Input("heatmap-preference-version", "value"),
+    Input("heatmap-version-from", "value"),
+    Input("heatmap-version-to", "value"),
 )
-def update_heatmap(order_data, clickData):
+def update_heatmap(
+    order_data, clickData, mode, preference_version, from_version, to_version
+):
     """Update the heatmap using the cached card order."""
     if not order_data:
         return go.Figure()
 
-    filtered = provider.get_comparison_data(
+    comparison_args = (
         order_data["character"],
         order_data["picked_upgrade"],
         order_data["not_picked_upgrade"],
     )
-    if filtered.empty:
+    if mode == "difference":
+        from_data = provider.get_comparison_data(
+            *comparison_args, versions=selected_version(from_version)
+        )
+        to_data = provider.get_comparison_data(
+            *comparison_args, versions=selected_version(to_version)
+        )
+        filtered = from_data.merge(
+            to_data,
+            on=["picked", "not_picked"],
+            how="outer",
+            suffixes=("_from", "_to"),
+        ).rename(
+            columns={
+                "pickrate_from": "from_pickrate",
+                "pickrate_to": "to_pickrate",
+                "times_picked_then_offered_from": "from_sample_size",
+                "times_picked_then_offered_to": "to_sample_size",
+            }
+        )
+        filtered[["from_sample_size", "to_sample_size"]] = filtered[
+            ["from_sample_size", "to_sample_size"]
+        ].fillna(0)
+        filtered["times_picked_then_offered"] = filtered[
+            ["from_sample_size", "to_sample_size"]
+        ].min(axis=1)
+        filtered["pickrate"] = (
+            filtered["to_pickrate"] - filtered["from_pickrate"]
+        ) * 100
+    else:
+        filtered = provider.get_comparison_data(
+            *comparison_args, versions=selected_version(preference_version)
+        )
+
+    if filtered.empty and mode != "difference":
         return go.Figure()
 
     card_order_x = order_data["x"]
     card_order_y = order_data["y"]
 
     selected_card = None
-    if clickData and clickData.get("points"):
+    if mode == "preference" and clickData and clickData.get("points"):
         point = clickData["points"][0]
         if point.get("curveNumber") == 2:
             selected_card = point
@@ -126,7 +193,9 @@ def update_heatmap(order_data, clickData):
         card_order_x,
         card_order_y,
         selected_card,
-
+        mode=mode,
+        from_version=version_label(from_version),
+        to_version=version_label(to_version),
     )
     
     
@@ -152,10 +221,11 @@ def update_pick_winrate(character1, card_select):
 @app.callback(
     Output("parallel-categories", "figure"),
     Input("comparison-heatmap", "clickData"),
+    Input("heatmap-view-mode", "value"),
 )
-def update_parallel(clickData):
+def update_parallel(clickData, mode):
     """Update the parallel categories diagram based on the clicked card pair."""
-    if not clickData or not clickData.get("points"):
+    if mode != "preference" or not clickData or not clickData.get("points"):
         return go.Figure()
 
     selected_card = clickData["points"][0]

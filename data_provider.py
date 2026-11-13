@@ -25,7 +25,9 @@ class DataProvider:
     def get_card_data(self):
         raise NotImplementedError
 
-    def get_comparison_data(self, character, picked_upgrade, not_picked_upgrade):
+    def get_comparison_data(
+        self, character, picked_upgrade, not_picked_upgrade, versions=None
+    ):
         raise NotImplementedError
 
     def get_comparison_per_patch(self, character):
@@ -47,7 +49,9 @@ class SmallDatasetProvider(DataProvider):
     def get_card_data(self):
         return self.carddatabase, self.rarity_sorted_list, self.card_data, self.patch_notes
 
-    def get_comparison_data(self, character, picked_upgrade, not_picked_upgrade):
+    def get_comparison_data(
+        self, character, picked_upgrade, not_picked_upgrade, versions=None
+    ):
         return filter_data(
             self.comparison_counts, character, picked_upgrade, not_picked_upgrade
         )
@@ -123,17 +127,26 @@ class FullDatasetProvider(DataProvider):
 
         return self.carddatabase, self.rarity_sorted_list, self.card_data, self.patch_notes
 
-    def _get_pair_counts(self, character):
-        # 
+    def _get_pair_counts(self, character, versions=None):
+        if versions is None:
+            cache_versions = None
+        elif isinstance(versions, str):
+            cache_versions = (versions,)
+        else:
+            cache_versions = tuple(versions)
+        cache_key = (character, cache_versions)
+
         with self.cache_lock:
-            if character in self.pair_cache:
-                return self.pair_cache[character]
+            if cache_key in self.pair_cache:
+                return self.pair_cache[cache_key]
 
             if character == "colorless":
                 pair_counts = None
                 for store_character in self.store.characters:
                     counts = self.store.aggregate_arrays(
-                        ["colorless_pair_counts"], character=store_character
+                        ["colorless_pair_counts"],
+                        character=store_character,
+                        versions=versions,
                     )["colorless_pair_counts"]
                     if pair_counts is None:
                         pair_counts = counts
@@ -143,20 +156,24 @@ class FullDatasetProvider(DataProvider):
             else:
                 store_character = self.characters[character]
                 pair_counts = self.store.aggregate_arrays(
-                    ["colored_pair_counts"], character=store_character
+                    ["colored_pair_counts"],
+                    character=store_character,
+                    versions=versions,
                 )["colored_pair_counts"]
                 names = self.store.card_names(store_character, "colored")
 
             indices = [
                 i for i, name in enumerate(names) if (character, name) in self.known_cards
             ]
-            self.pair_cache[character] = (
+            self.pair_cache[cache_key] = (
                 pair_counts, [names[i] for i in indices], indices
             )
-            return self.pair_cache[character]
+            return self.pair_cache[cache_key]
 
-    def get_comparison_data(self, character, picked_upgrade, not_picked_upgrade):
-        pair_counts, names, indices = self._get_pair_counts(character)
+    def get_comparison_data(
+        self, character, picked_upgrade, not_picked_upgrade, versions=None
+    ):
+        pair_counts, names, indices = self._get_pair_counts(character, versions)
         picked_upgraded = picked_upgrade == "on"
         not_picked_upgraded = not_picked_upgrade == "on"
         selected = np.ix_(indices, indices)

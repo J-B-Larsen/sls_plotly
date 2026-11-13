@@ -64,6 +64,24 @@ body {
     min-width: 170px;
 }
 
+#heatmap-view-control,
+#preference-version-control,
+#version-comparison-controls {
+    order: -1;
+}
+
+#version-comparison-controls {
+    flex: 1 1 190px;
+    min-width: 170px;
+    flex-direction: column;
+    gap: 12px;
+}
+
+#version-comparison-controls .filter-control {
+    flex: none;
+    min-width: 0;
+}
+
 .control-label,
 #controls-panel label,
 .controls-panel label {

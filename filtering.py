@@ -63,28 +63,27 @@ def add_rarity_lines(heatmap, card_order_x, carddatabase):
 
     uncommon_breakpoint = uncommon_breakpoint + common_breakpoint
 
-    n = len(card_order_x)
-    common_breakpoint_fraction = common_breakpoint / n
-    uncommon_breakpoint_fraction = uncommon_breakpoint / n
+    common_boundary = common_breakpoint - 0.5
+    uncommon_boundary = uncommon_breakpoint - 0.5
 
     heatmap.add_shape(
         type="line",
-        x0=common_breakpoint_fraction,
-        x1=common_breakpoint_fraction,
+        x0=common_boundary,
+        x1=common_boundary,
         y0=0,
         y1=1,
-        xref="paper",
+        xref="x",
         yref="paper",
         line=dict(color="green", width=2, dash="dash"),
     )
 
     heatmap.add_shape(
         type="line",
-        x0=uncommon_breakpoint_fraction,
-        x1=uncommon_breakpoint_fraction,
+        x0=uncommon_boundary,
+        x1=uncommon_boundary,
         y0=0,
         y1=1,
-        xref="paper",
+        xref="x",
         yref="paper",
         line=dict(color="green", width=2, dash="dash"),
     )
@@ -93,10 +92,10 @@ def add_rarity_lines(heatmap, card_order_x, carddatabase):
         type="line",
         x0=0,
         x1=1,
-        y0=1 - common_breakpoint_fraction,
-        y1=1 - common_breakpoint_fraction,
+        y0=common_boundary,
+        y1=common_boundary,
         xref="paper",
-        yref="paper",
+        yref="y",
         line=dict(color="green", width=2, dash="dash"),
     )
 
@@ -104,9 +103,9 @@ def add_rarity_lines(heatmap, card_order_x, carddatabase):
         type="line",
         x0=0,
         x1=1,
-        y0=1 - uncommon_breakpoint_fraction,
-        y1=1 - uncommon_breakpoint_fraction,
+        y0=uncommon_boundary,
+        y1=uncommon_boundary,
         xref="paper",
-        yref="paper",
+        yref="y",
         line=dict(color="green", width=2, dash="dash"),
     )

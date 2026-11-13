@@ -1,5 +1,6 @@
 """Plotly heatmap figure construction."""
 
+import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 
@@ -14,17 +15,23 @@ def create_heatmap(
     card_order_x,
     card_order_y,
     selected_card=None,
-
+    mode="preference",
+    from_version=None,
+    to_version=None,
 ):
     """Build a card comparison heatmap figure."""
     pairs = pd.MultiIndex.from_product(
         [card_order_x, card_order_y], names=["picked", "not_picked"]
     ).to_frame(index=False)
-    grid = pairs.merge(
-        filtered[["picked", "not_picked", "times_picked_then_offered", "pickrate"]],
-        on=["picked", "not_picked"],
-        how="left",
-    )
+    columns = ["picked", "not_picked", "times_picked_then_offered", "pickrate"]
+    if mode == "difference":
+        columns += [
+            "from_pickrate",
+            "to_pickrate",
+            "from_sample_size",
+            "to_sample_size",
+        ]
+    grid = pairs.merge(filtered[columns], on=["picked", "not_picked"], how="left")
     grid["times_picked_then_offered"] = (
         grid["times_picked_then_offered"].fillna(0).astype(int)
     )
@@ -45,25 +52,48 @@ def create_heatmap(
     displayed = ~same_card & (sample_size >= MIN_OBSERVATIONS)
 
     figure = go.Figure()
+    if mode == "difference":
+        from_sample = grid.pivot(
+            index="not_picked", columns="picked", values="from_sample_size"
+        ).reindex(index=card_order_y, columns=card_order_x).fillna(0)
+        to_sample = grid.pivot(
+            index="not_picked", columns="picked", values="to_sample_size"
+        ).reindex(index=card_order_y, columns=card_order_x).fillna(0)
+        missing_customdata = np.dstack((from_sample, to_sample))
+        missing_name = f"No data (<{MIN_OBSERVATIONS} per version)"
+        missing_hover = (
+            "Picked card: %{x}<br>"
+            "Not picked card: %{y}<br>"
+            "No data for comparison<br>"
+            f"{from_version}: %{{customdata[0]:,}} observations<br>"
+            f"{to_version}: %{{customdata[1]:,}} observations<br>"
+            f"minimum required: {MIN_OBSERVATIONS} per version<br>"
+            "<extra></extra>"
+        )
+    else:
+        missing_customdata = sample_size
+        missing_name = f"No data (<{MIN_OBSERVATIONS} observations)"
+        missing_hover = (
+            "Picked card: %{x}<br>"
+            "Not picked card: %{y}<br>"
+            "No data<br>"
+            "sample size: %{customdata:,}<br>"
+            f"minimum required: {MIN_OBSERVATIONS}<br>"
+            "<extra></extra>"
+        )
+
     figure.add_trace(
         go.Heatmap(
             z=no_data.astype(float).where(no_data),
             x=card_order_x,
             y=card_order_y,
-            customdata=sample_size,
+            customdata=missing_customdata,
             colorscale=[[0, MISSING_COLOR], [1, MISSING_COLOR]],
             showscale=False,
             showlegend=True,
             hoverongaps=False,
-            name=f"No data (<{MIN_OBSERVATIONS} observations)",
-            hovertemplate=(
-                "Picked card: %{x}<br>"
-                "Not picked card: %{y}<br>"
-                "No data<br>"
-                "sample size: %{customdata:,}<br>"
-                f"minimum required: {MIN_OBSERVATIONS}<br>"
-                "<extra></extra>"
-            ),
+            name=missing_name,
+            hovertemplate=missing_hover,
         )
     )
     figure.add_trace(
@@ -84,14 +114,39 @@ def create_heatmap(
             ),
         )
     )
-    figure.add_trace(
-        go.Heatmap(
-            z=pickrate.where(displayed),
-            x=card_order_x,
-            y=card_order_y,
+    if mode == "difference":
+        from_pickrate = grid.pivot(
+            index="not_picked", columns="picked", values="from_pickrate"
+        ).reindex(index=card_order_y, columns=card_order_x)
+        to_pickrate = grid.pivot(
+            index="not_picked", columns="picked", values="to_pickrate"
+        ).reindex(index=card_order_y, columns=card_order_x)
+        customdata = np.dstack((from_pickrate, to_pickrate, from_sample, to_sample))
+        finite = pickrate.where(displayed).to_numpy()
+        finite = finite[np.isfinite(finite)]
+        color_limit = max(float(np.max(np.abs(finite))) if finite.size else 0.0, 1.0)
+        trace_options = dict(
+            colorscale="RdBu",
+            zmin=-color_limit,
+            zmax=color_limit,
+            zmid=0,
+            colorbar=dict(title="Preference change (PP)"),
+            customdata=customdata,
+            hovertemplate=(
+                "Picked card: %{x}<br>"
+                "Not picked card: %{y}<br>"
+                f"{from_version}: %{{customdata[0]:.1%}} "
+                "(n=%{customdata[2]:,})<br>"
+                f"{to_version}: %{{customdata[1]:.1%}} "
+                "(n=%{customdata[3]:,})<br>"
+                "Change: %{z:+.1f} PP<br>"
+                "<extra></extra>"
+            ),
+        )
+    else:
+        trace_options = dict(
             colorscale="BrBG",
             customdata=sample_size,
-            hoverongaps=False,
             hovertemplate=(
                 "Picked card: %{x}<br>"
                 "Not picked card: %{y}<br>"
@@ -99,6 +154,15 @@ def create_heatmap(
                 "sample size: %{customdata:,}<br>"
                 "<extra></extra>"
             ),
+        )
+
+    figure.add_trace(
+        go.Heatmap(
+            z=pickrate.where(displayed),
+            x=card_order_x,
+            y=card_order_y,
+            hoverongaps=False,
+            **trace_options,
         )
     )
 

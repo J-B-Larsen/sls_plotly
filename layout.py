@@ -15,6 +15,11 @@ def build_graph_title(title):
 
 def create_layout(card_data):
     """Create the controls and graph displayed by the Dash app."""
+    heatmap_version_options = [
+        {"label": "All versions", "value": "all"},
+        *[{"label": version, "value": version} for version in constants.main_versions],
+    ]
+
     return html.Div(
         [
             dcc.Store(id="card-order-store"),
@@ -74,6 +79,65 @@ def create_layout(card_data):
                                                 ),
                                             ],
                                             className="filter-control",
+                                        ),
+                                        html.Div(
+                                            [
+                                                html.Label("View"),
+                                                dcc.RadioItems(
+                                                    id="heatmap-view-mode",
+                                                    options=[
+                                                        {"label": "Preference", "value": "preference"},
+                                                        {"label": "Version difference", "value": "difference"},
+                                                    ],
+                                                    value="preference",
+                                                    inline=True,
+                                                ),
+                                            ],
+                                            id="heatmap-view-control",
+                                            className="filter-control",
+                                        ),
+                                        html.Div(
+                                            [
+                                                html.Label("Version"),
+                                                dcc.Dropdown(
+                                                    id="heatmap-preference-version",
+                                                    options=heatmap_version_options,
+                                                    value="all",
+                                                    clearable=False,
+                                                ),
+                                            ],
+                                            id="preference-version-control",
+                                            className="filter-control",
+                                        ),
+                                        html.Div(
+                                            [
+                                                html.Div(
+                                                    [
+                                                        html.Label("From version"),
+                                                        dcc.Dropdown(
+                                                            id="heatmap-version-from",
+                                                            options=heatmap_version_options,
+                                                            value=constants.main_versions[-2],
+                                                            clearable=False,
+                                                        ),
+                                                    ],
+                                                    className="filter-control version-comparison-control",
+                                                ),
+                                                html.Div(
+                                                    [
+                                                        html.Label("To version"),
+                                                        dcc.Dropdown(
+                                                            id="heatmap-version-to",
+                                                            options=heatmap_version_options,
+                                                            value=constants.main_versions[-1],
+                                                            clearable=False,
+                                                        ),
+                                                    ],
+                                                    className="filter-control version-comparison-control",
+                                                ),
+                                            ],
+                                            id="version-comparison-controls",
+                                            style={"display": "none"},
                                         ),
                                         html.Div(
                                             [
