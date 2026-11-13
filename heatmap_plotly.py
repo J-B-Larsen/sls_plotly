@@ -68,31 +68,26 @@ def update_character_performance(_graph_id):
 @app.callback(
     Output("card-order-store", "data"),
     Input("character-dropdown1", "value"),
-    Input("vs-upgrade-radio", "value"),
+    Input("picked-upgrade-radio", "value"),
+    Input("not-picked-upgrade-radio", "value"),
     Input("Sort_order", "value"),
 )
-def update_card_order(character1, vs_upgrade, sort_order):
+def update_card_order(character1, picked_upgrade, not_picked_upgrade, sort_order):
     """Calculate card ordering only when an ordering input changes."""
-    filtered = provider.get_comparison_data(character1, vs_upgrade)
-    if filtered.empty:
-        return {
-            "character": character1,
-            "vs_upgrade": vs_upgrade,
-            "sort_order": sort_order,
-            "x": [],
-            "y": [],
-        }
-
+    filtered = provider.get_comparison_data(
+        character1, picked_upgrade, not_picked_upgrade
+    )
     card_order_x, card_order_y = get_card_order(
         filtered,
-        vs_upgrade,
+        not_picked_upgrade,
         sort_order,
         rarity_sorted_list,
     )
 
     return {
         "character": character1,
-        "vs_upgrade": vs_upgrade,
+        "picked_upgrade": picked_upgrade,
+        "not_picked_upgrade": not_picked_upgrade,
         "sort_order": sort_order,
         "x": card_order_x,
         "y": card_order_y,
@@ -103,13 +98,18 @@ def update_card_order(character1, vs_upgrade, sort_order):
     Output("comparison-heatmap", "figure"),
     Input("card-order-store", "data"),
     Input("comparison-heatmap", "clickData"),
-    State("character-dropdown1", "value"),
-    State("vs-upgrade-radio", "value"),
 )
-def update_heatmap(order_data, clickData, character1, vs_upgrade):
+def update_heatmap(order_data, clickData):
     """Update the heatmap using the cached card order."""
-    filtered = provider.get_comparison_data(character1, vs_upgrade)
-    if filtered.empty or not order_data:
+    if not order_data:
+        return go.Figure()
+
+    filtered = provider.get_comparison_data(
+        order_data["character"],
+        order_data["picked_upgrade"],
+        order_data["not_picked_upgrade"],
+    )
+    if filtered.empty:
         return go.Figure()
 
     card_order_x = order_data["x"]
@@ -117,7 +117,9 @@ def update_heatmap(order_data, clickData, character1, vs_upgrade):
 
     selected_card = None
     if clickData and clickData.get("points"):
-        selected_card = clickData["points"][0]
+        point = clickData["points"][0]
+        if point.get("curveNumber") == 2:
+            selected_card = point
 
     heatmap = create_heatmap(
         filtered,
@@ -153,9 +155,12 @@ def update_pick_winrate(character1, card_select):
 )
 def update_parallel(clickData):
     """Update the parallel categories diagram based on the clicked card pair."""
-    selected_card = None
-    if clickData and clickData.get("points"):
-        selected_card = clickData["points"][0]
+    if not clickData or not clickData.get("points"):
+        return go.Figure()
+
+    selected_card = clickData["points"][0]
+    if selected_card.get("curveNumber") != 2:
+        return go.Figure()
 
     return parallel(card_data, selected_card)
 

@@ -25,7 +25,7 @@ class DataProvider:
     def get_card_data(self):
         raise NotImplementedError
 
-    def get_comparison_data(self, character, vs_upgrade):
+    def get_comparison_data(self, character, picked_upgrade, not_picked_upgrade):
         raise NotImplementedError
 
     def get_comparison_per_patch(self, character):
@@ -47,8 +47,10 @@ class SmallDatasetProvider(DataProvider):
     def get_card_data(self):
         return self.carddatabase, self.rarity_sorted_list, self.card_data, self.patch_notes
 
-    def get_comparison_data(self, character, vs_upgrade):
-        return filter_data(self.comparison_counts, character, vs_upgrade)
+    def get_comparison_data(self, character, picked_upgrade, not_picked_upgrade):
+        return filter_data(
+            self.comparison_counts, character, picked_upgrade, not_picked_upgrade
+        )
     def get_comparison_per_patch(self, character="silent"):
         """Return card pick and win rates for every stored build version."""
         project_root = Path(__file__).resolve().parent.parent
@@ -153,13 +155,16 @@ class FullDatasetProvider(DataProvider):
             )
             return self.pair_cache[character]
 
-    def get_comparison_data(self, character, vs_upgrade):
+    def get_comparison_data(self, character, picked_upgrade, not_picked_upgrade):
         pair_counts, names, indices = self._get_pair_counts(character)
-        upgraded = vs_upgrade == "on"
+        picked_upgraded = picked_upgrade == "on"
+        not_picked_upgraded = not_picked_upgrade == "on"
         selected = np.ix_(indices, indices)
 
-        wins = pair_counts[0, int(upgraded)][selected]
-        losses = pair_counts[int(upgraded), 0][selected].T
+        wins = pair_counts[int(picked_upgraded), int(not_picked_upgraded)][selected]
+        losses = pair_counts[int(not_picked_upgraded), int(picked_upgraded)][
+            selected
+        ].T
         sample_size = wins + losses
 
         # Same-base-card comparisons cannot occur in a reward. Keep the
@@ -167,10 +172,12 @@ class FullDatasetProvider(DataProvider):
         valid = (sample_size > 0) & ~np.eye(len(names), dtype=bool)
         picked_indices, rejected_indices = np.nonzero(valid)
 
+        picked_suffix = "+1" if picked_upgraded else ""
+        not_picked_suffix = "+1" if not_picked_upgraded else ""
         return pd.DataFrame({
-            "picked": [names[i] for i in picked_indices],
+            "picked": [names[i] + picked_suffix for i in picked_indices],
             "not_picked": [
-                names[i] + ("+1" if upgraded else "") for i in rejected_indices
+                names[i] + not_picked_suffix for i in rejected_indices
             ],
             "count": wins[valid],
             "times_picked_then_offered": sample_size[valid],

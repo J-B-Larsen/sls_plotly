@@ -3,40 +3,34 @@
 import pandas as pd
 
 
-def filter_data(df, characterX, vs_upgrade):
-    """Filter comparison counts according to the current UI selections."""
+def filter_data(df, character, picked_upgrade, not_picked_upgrade):
+    """Filter comparison counts according to both heatmap axis versions."""
     filtered = df.copy()
 
-    if characterX != "all":
-        filtered = filtered[filtered["picked_character"] == characterX]
+    if character == "all":
+        return filtered
 
-    characterY = characterX + "+1" if vs_upgrade == "on" else characterX
-    if characterY != "all":
-        filtered = filtered[filtered["not_picked_character"] == characterY]
-
-    return filtered
+    picked_character = character + "+1" if picked_upgrade == "on" else character
+    not_picked_character = character + "+1" if not_picked_upgrade == "on" else character
+    return filtered[
+        (filtered["picked_character"] == picked_character)
+        & (filtered["not_picked_character"] == not_picked_character)
+    ]
 
 
 def get_card_order(
     filtered,
-    vs_upgrade,
+    not_picked_upgrade,
     order_by="pickrate",
     rarity_sorted_list=None,
 ):
-    """Return x and y card orders for a heatmap."""
+    """Return x and y card orders for independently versioned heatmap axes."""
     cards = filtered["picked"].unique().tolist()
-    other_cards = filtered["not_picked"].unique().tolist()
 
     if order_by == "a-z":
         card_order_x = sorted(cards)
-        card_order_y = sorted(other_cards) if vs_upgrade == "on" else card_order_x
     elif order_by == "rarity" and rarity_sorted_list is not None:
         card_order_x = [card for card in rarity_sorted_list if card in set(cards)]
-        card_order_y = (
-            [card + "+1" for card in card_order_x]
-            if vs_upgrade == "on"
-            else card_order_x
-        )
     elif order_by == "pickrate":
         card_order_x = (
             filtered.groupby("picked", as_index=False)["pickrate"]
@@ -44,14 +38,11 @@ def get_card_order(
             .sort_values("pickrate", ascending=False)["picked"]
             .tolist()
         )
-        card_order_y = (
-            [card + "+1" for card in card_order_x]
-            if vs_upgrade == "on"
-            else card_order_x
-        )
     else:
         card_order_x = sorted(cards)
-        card_order_y = sorted(other_cards) if vs_upgrade == "on" else card_order_x
+
+    suffix = "+1" if not_picked_upgrade == "on" else ""
+    card_order_y = [card.removesuffix("+1") + suffix for card in card_order_x]
 
     return card_order_x, card_order_y
 

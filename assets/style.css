@@ -141,9 +141,18 @@ body {
     min-height: 0;
 }
 
+.connected-scatterplot-column {
+    min-width: 0;
+    padding-bottom: 70px;
+}
+
 .connected_scatterplot-container {
     aspect-ratio: 1 / 1;
     min-height: 0;
+}
+
+#patch-range {
+    margin: 10px 24px 0;
 }
 
 .connected_scatterplot-container .dash-graph {

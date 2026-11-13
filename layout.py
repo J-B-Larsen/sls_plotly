@@ -47,10 +47,28 @@ def create_layout(card_data):
                                         ),
                                         html.Div(
                                             [
-                                                html.Label("vs upgraded cards"),
+                                                html.Label("Picked card version"),
                                                 dcc.RadioItems(
-                                                    id="vs-upgrade-radio",
-                                                    options=["off", "on"],
+                                                    id="picked-upgrade-radio",
+                                                    options=[
+                                                        {"label": "Base", "value": "off"},
+                                                        {"label": "Upgraded", "value": "on"},
+                                                    ],
+                                                    value="off",
+                                                    inline=True,
+                                                ),
+                                            ],
+                                            className="filter-control",
+                                        ),
+                                        html.Div(
+                                            [
+                                                html.Label("Not picked card version"),
+                                                dcc.RadioItems(
+                                                    id="not-picked-upgrade-radio",
+                                                    options=[
+                                                        {"label": "Base", "value": "off"},
+                                                        {"label": "Upgraded", "value": "on"},
+                                                    ],
                                                     value="off",
                                                     inline=True,
                                                 ),
@@ -196,9 +214,14 @@ def create_layout(card_data):
                                     className="top-row-graphs balance-over-time-graphs",
                                     children=[
                                         html.Div(
-                                            className="connected_scatterplot-container",
+                                            className="connected-scatterplot-column",
                                             children=[
-                                                dcc.Graph(id="connected_scatterplot"),
+                                                html.Div(
+                                                    className="connected_scatterplot-container",
+                                                    children=[
+                                                        dcc.Graph(id="connected_scatterplot"),
+                                                    ],
+                                                ),
                                                 dcc.RangeSlider(
                                                     id="patch-range",
                                                     min=0,
@@ -218,7 +241,6 @@ def create_layout(card_data):
                                                         }
                                                         for i in range(len(constants.build_versions))
                                                     },
-                                                    
                                                 ),
                                             ],
                                         ),
