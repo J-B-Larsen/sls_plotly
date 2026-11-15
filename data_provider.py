@@ -26,8 +26,33 @@ class DataProvider:
         raise NotImplementedError
 
     def get_comparison_data(
-        self, character, picked_upgrade, not_picked_upgrade, versions=None
+        self,
+        character,
+        picked_upgrade,
+        not_picked_upgrade,
+        versions=None,
+        ascensions=None,
+        act_segments=None,
+        hp_buckets=None,
     ):
+        raise NotImplementedError
+
+    def get_pair_context(
+        self,
+        character,
+        picked_upgrade,
+        not_picked_upgrade,
+        picked_card,
+        not_picked_card,
+        dimension,
+        versions=None,
+        ascensions=None,
+        act_segments=None,
+        hp_buckets=None,
+    ):
+        raise NotImplementedError
+
+    def get_context_config(self):
         raise NotImplementedError
 
     def get_comparison_per_patch(self, character):
@@ -50,11 +75,45 @@ class SmallDatasetProvider(DataProvider):
         return self.carddatabase, self.rarity_sorted_list, self.card_data, self.patch_notes
 
     def get_comparison_data(
-        self, character, picked_upgrade, not_picked_upgrade, versions=None
+        self,
+        character,
+        picked_upgrade,
+        not_picked_upgrade,
+        versions=None,
+        ascensions=None,
+        act_segments=None,
+        hp_buckets=None,
     ):
         return filter_data(
             self.comparison_counts, character, picked_upgrade, not_picked_upgrade
         )
+
+    def get_pair_context(
+        self,
+        character,
+        picked_upgrade,
+        not_picked_upgrade,
+        picked_card,
+        not_picked_card,
+        dimension,
+        versions=None,
+        ascensions=None,
+        act_segments=None,
+        hp_buckets=None,
+    ):
+        return pd.DataFrame()
+
+    def get_context_config(self):
+        return {
+            "ascensions": [0, 20],
+            "act_segments": [
+                [1, 8], [9, 17], [18, 25], [26, 34],
+                [35, 42], [43, 51], [52, None],
+            ],
+            "hp_bucket_size": 5,
+            "hp_bucket_count": 20,
+        }
+
     def get_comparison_per_patch(self, character="silent"):
         """Return card pick and win rates for every stored build version."""
         project_root = Path(__file__).resolve().parent.parent
@@ -127,53 +186,84 @@ class FullDatasetProvider(DataProvider):
 
         return self.carddatabase, self.rarity_sorted_list, self.card_data, self.patch_notes
 
-    def _get_pair_counts(self, character, versions=None):
-        if versions is None:
-            cache_versions = None
-        elif isinstance(versions, str):
-            cache_versions = (versions,)
-        else:
-            cache_versions = tuple(versions)
-        cache_key = (character, cache_versions)
+    @staticmethod
+    def _cache_selection(selection):
+        """Return a hashable representation of one aggregate selection."""
+        if selection is None:
+            return None
+        if isinstance(selection, (str, int)):
+            return (selection,)
+        return tuple(selection)
+
+    def _get_pair_counts(
+        self,
+        character,
+        versions=None,
+        ascensions=None,
+        act_segments=None,
+        hp_buckets=None,
+    ):
+        cache_key = (
+            character,
+            self._cache_selection(versions),
+            self._cache_selection(ascensions),
+            self._cache_selection(act_segments),
+            self._cache_selection(hp_buckets),
+        )
 
         with self.cache_lock:
             if cache_key in self.pair_cache:
                 return self.pair_cache[cache_key]
 
+            aggregate_args = {
+                "versions": versions,
+                "ascensions": ascensions,
+                "act_segments": act_segments,
+                "hp_buckets": hp_buckets,
+            }
             if character == "colorless":
                 pair_counts = None
                 for store_character in self.store.characters:
                     counts = self.store.aggregate_arrays(
                         ["colorless_pair_counts"],
                         character=store_character,
-                        versions=versions,
+                        **aggregate_args,
                     )["colorless_pair_counts"]
-                    if pair_counts is None:
-                        pair_counts = counts
-                    else:
-                        pair_counts += counts
+                    pair_counts = counts if pair_counts is None else pair_counts + counts
                 names = self.store.card_names(self.store.characters[0], "colorless")
             else:
                 store_character = self.characters[character]
                 pair_counts = self.store.aggregate_arrays(
                     ["colored_pair_counts"],
                     character=store_character,
-                    versions=versions,
+                    **aggregate_args,
                 )["colored_pair_counts"]
                 names = self.store.card_names(store_character, "colored")
 
             indices = [
                 i for i, name in enumerate(names) if (character, name) in self.known_cards
             ]
-            self.pair_cache[cache_key] = (
-                pair_counts, [names[i] for i in indices], indices
-            )
-            return self.pair_cache[cache_key]
+            result = pair_counts, [names[i] for i in indices], indices
+            self.pair_cache[cache_key] = result
+            return result
 
     def get_comparison_data(
-        self, character, picked_upgrade, not_picked_upgrade, versions=None
+        self,
+        character,
+        picked_upgrade,
+        not_picked_upgrade,
+        versions=None,
+        ascensions=None,
+        act_segments=None,
+        hp_buckets=None,
     ):
-        pair_counts, names, indices = self._get_pair_counts(character, versions)
+        pair_counts, names, indices = self._get_pair_counts(
+            character,
+            versions=versions,
+            ascensions=ascensions,
+            act_segments=act_segments,
+            hp_buckets=hp_buckets,
+        )
         picked_upgraded = picked_upgrade == "on"
         not_picked_upgraded = not_picked_upgrade == "on"
         selected = np.ix_(indices, indices)
@@ -200,7 +290,133 @@ class FullDatasetProvider(DataProvider):
             "times_picked_then_offered": sample_size[valid],
             "pickrate": wins[valid] / sample_size[valid],
         })
-     
+
+    def _pair_preference(
+        self,
+        character,
+        picked_upgrade,
+        not_picked_upgrade,
+        picked_card,
+        not_picked_card,
+        **aggregate_args,
+    ):
+        """Return preference and sample size for one card pair in one context."""
+        pair_counts, names, indices = self._get_pair_counts(
+            character, **aggregate_args
+        )
+        store_indices = dict(zip(names, indices))
+        picked_name = picked_card.removesuffix("+1")
+        not_picked_name = not_picked_card.removesuffix("+1")
+        if picked_name not in store_indices or not_picked_name not in store_indices:
+            return np.nan, 0
+
+        picked_index = store_indices[picked_name]
+        not_picked_index = store_indices[not_picked_name]
+        picked_upgraded = int(picked_upgrade == "on")
+        not_picked_upgraded = int(not_picked_upgrade == "on")
+
+        picked_count = int(
+            pair_counts[
+                picked_upgraded,
+                not_picked_upgraded,
+                picked_index,
+                not_picked_index,
+            ]
+        )
+        not_picked_count = int(
+            pair_counts[
+                not_picked_upgraded,
+                picked_upgraded,
+                not_picked_index,
+                picked_index,
+            ]
+        )
+        sample_size = picked_count + not_picked_count
+        preference = picked_count / sample_size if sample_size else np.nan
+        return preference, sample_size
+
+    def _pair_context_slices(self, dimension):
+        """Describe the stored slices used by one pair-context view."""
+        if dimension == "progression":
+            return [
+                (
+                    {
+                        "segment": index,
+                        "first_floor": first_floor,
+                        "last_floor": last_floor,
+                    },
+                    {"act_segments": [index]},
+                )
+                for index, (first_floor, last_floor)
+                in enumerate(self.store.act_segments)
+            ]
+        if dimension == "hp":
+            size = self.store.hp_bucket_size
+            return [
+                (
+                    {
+                        "bucket": index,
+                        "first_hp": index * size + 1,
+                        "last_hp": (index + 1) * size,
+                    },
+                    {"hp_buckets": [index]},
+                )
+                for index in range(self.store.hp_bucket_count)
+            ]
+        if dimension == "ascension":
+            return [
+                ({"ascension": ascension}, {"ascensions": [ascension]})
+                for ascension in self.store.ascensions
+            ]
+        raise ValueError(f"Unknown pair-context dimension: {dimension}")
+
+    def get_pair_context(
+        self,
+        character,
+        picked_upgrade,
+        not_picked_upgrade,
+        picked_card,
+        not_picked_card,
+        dimension,
+        versions=None,
+        ascensions=None,
+        act_segments=None,
+        hp_buckets=None,
+    ):
+        """Return one selected pair's preference across a stored context dimension."""
+        rows = []
+        base_filters = {
+            "ascensions": ascensions,
+            "act_segments": act_segments,
+            "hp_buckets": hp_buckets,
+        }
+        for metadata, context_filter in self._pair_context_slices(dimension):
+            aggregate_filters = {**base_filters, **context_filter}
+            preference, sample_size = self._pair_preference(
+                character,
+                picked_upgrade,
+                not_picked_upgrade,
+                picked_card,
+                not_picked_card,
+                versions=versions,
+                **aggregate_filters,
+            )
+            rows.append({
+                **metadata,
+                "pickrate": preference,
+                "sample_size": sample_size,
+            })
+        return pd.DataFrame(rows)
+
+    def get_context_config(self):
+        """Return the context dimensions encoded by the aggregate store."""
+        return {
+            "ascensions": self.store.ascensions,
+            "act_segments": self.store.act_segments,
+            "hp_bucket_size": self.store.hp_bucket_size,
+            "hp_bucket_count": self.store.hp_bucket_count,
+        }
+
     def get_comparison_per_patch(self, selected_character="THE_SILENT", build_versions="main"):
         """Return card pick and win rates for every stored build version."""
         selected_character = _character_name(selected_character)

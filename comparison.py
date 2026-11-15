@@ -1,6 +1,7 @@
 """Card-comparison ordering and derived metrics."""
 
 PAIR_COLUMNS = ["picked", "not_picked"]
+MIN_OBSERVATIONS = 50
 
 
 def get_card_order(

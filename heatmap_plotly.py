@@ -41,14 +41,13 @@ def create_app(provider):
     card_data["color"] = card_data["color"].str.replace("+1", "", regex=False)
 
     app = Dash(__name__)
-    app.layout = create_layout(card_data)
+    app.layout = create_layout(card_data, provider.get_context_config())
 
     register_heatmap_callbacks(
         app,
         provider,
         card_database,
         rarity_order,
-        card_data,
     )
     register_card_explorer_callbacks(app, card_data)
     register_balance_callbacks(app, provider, card_data, patch_notes)

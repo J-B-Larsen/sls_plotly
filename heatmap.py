@@ -4,8 +4,8 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 
+from sls_plotly.comparison import MIN_OBSERVATIONS
 
-MIN_OBSERVATIONS = 50
 MISSING_COLOR = "#b8bec7"
 NOT_APPLICABLE_COLOR = "#ececec"
 SELECTABLE_TRACE_INDEX = 2

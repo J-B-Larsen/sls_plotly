@@ -185,8 +185,43 @@ body {
     min-width: 0;
 }
 
-.sankey-graph-container {
+
+.context-controls-panel {
+    align-items: center;
+}
+
+.context-control {
+    min-width: 0;
+}
+
+.context-ascension-control {
+    flex: 0 1 220px;
+}
+
+.context-range-control {
+    flex: 1 1 360px;
+}
+
+#context-reset {
+    align-self: center;
+    padding: 8px 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+}
+
+.pair-context-container {
     min-height: 520px;
+}
+
+.pair-context-control {
+    padding: 8px 12px 0;
+}
+
+.pair-context-control label {
+    margin-right: 12px;
 }
 .scatter-graph-container {
     aspect-ratio: 1 / 1;
@@ -214,7 +249,7 @@ body {
 }
 
 
-.sankey-graph-container .dash-graph {
+.pair-context-container .dash-graph {
     height: 520px !important;
 }
 
@@ -255,6 +290,10 @@ body {
         flex-basis: 100%;
         min-width: 0;
     }
+
+    .context-control {
+        flex-basis: 100%;
+    }
 }
 
 /* Heatmap axis emphasis is handled directly in the browser so hovering does
@@ -262,4 +301,8 @@ body {
 #comparison-heatmap .heatmap-axis-hover {
     fill: var(--text) !important;
     font-weight: 800 !important;
+}
+
+.opponent-profile-container {
+    margin-top: 16px;
 }
