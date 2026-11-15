@@ -3,6 +3,7 @@
 from dash import dcc, html
 
 from sls_plotly import constants
+from sls_plotly.pair_history import VERSION_HISTORY_NOTE
 from sls_plotly.pair_context import CONTEXT_OPTIONS, progression_label
 
 
@@ -227,19 +228,34 @@ def build_heatmap_tab(context):
                         children=[dcc.Graph(id="comparison-heatmap")],
                     ),
                     html.Div(
-                        className="chart-card pair-context-container",
+                        className="heatmap-rhs",
                         children=[
-                            _labeled_control(
-                                "Context",
-                                dcc.RadioItems(
-                                    id="pair-context-dimension",
-                                    options=CONTEXT_OPTIONS,
-                                    value="progression",
-                                    inline=True,
-                                ),
-                                class_name="pair-context-control",
+                            html.Div(
+                                className="chart-card pair-context-container",
+                                children=[
+                                    _labeled_control(
+                                        "Context",
+                                        dcc.RadioItems(
+                                            id="pair-context-dimension",
+                                            options=CONTEXT_OPTIONS,
+                                            value="progression",
+                                            inline=True,
+                                        ),
+                                        class_name="pair-context-control",
+                                    ),
+                                    dcc.Graph(id="pair-context"),
+                                ],
                             ),
-                            dcc.Graph(id="pair-context"),
+                            html.Div(
+                                className="chart-card pair-history-container",
+                                children=[
+                                    dcc.Graph(id="pair-version-history"),
+                                    html.Div(
+                                        VERSION_HISTORY_NOTE,
+                                        className="pair-history-note",
+                                    ),
+                                ],
+                            ),
                         ],
                     ),
                 ],

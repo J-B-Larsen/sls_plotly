@@ -6,6 +6,7 @@ import plotly.graph_objects as go
 from sls_plotly.comparison import build_version_difference, get_card_order
 from sls_plotly.heatmap import SELECTABLE_TRACE_INDEX, add_rarity_lines, create_heatmap
 from sls_plotly.opponent_profile import create_opponent_profile_figure
+from sls_plotly.pair_history import create_pair_version_history_figure
 from sls_plotly.pair_context import (
     create_pair_context_difference_figure,
     create_pair_context_figure,
@@ -320,6 +321,50 @@ def register_heatmap_callbacks(
         )
         return create_pair_context_figure(
             context, dimension, picked_card, not_picked_card
+        )
+
+    @app.callback(
+        Output("pair-version-history", "figure"),
+        Input("comparison-heatmap", "clickData"),
+        Input("heatmap-view-mode", "value"),
+        Input("card-order-store", "data"),
+        Input("heatmap-preference-version", "value"),
+        Input("heatmap-version-from", "value"),
+        Input("heatmap-version-to", "value"),
+        Input("heatmap-context-filters", "data"),
+    )
+    def update_pair_version_history(
+        click_data,
+        mode,
+        order,
+        preference_version,
+        from_version,
+        to_version,
+        context_filters,
+    ):
+        """Show the selected pair's preference across main game versions."""
+        selected_pair = _selected_pair(click_data, order)
+        if not selected_pair:
+            return go.Figure()
+
+        picked_card, not_picked_card = selected_pair
+        history = provider.get_pair_version_history(
+            order["character"],
+            order["picked_upgrade"],
+            order["not_picked_upgrade"],
+            picked_card,
+            not_picked_card,
+            **_context_args(context_filters),
+        )
+        return create_pair_version_history_figure(
+            history,
+            picked_card,
+            not_picked_card,
+            selected_version=(
+                preference_version if mode == "preference" else None
+            ),
+            from_version=from_version if mode == "difference" else None,
+            to_version=to_version if mode == "difference" else None,
         )
 
     @app.callback(

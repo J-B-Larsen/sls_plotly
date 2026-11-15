@@ -306,3 +306,24 @@ body {
 .opponent-profile-container {
     margin-top: 16px;
 }
+
+.heatmap-rhs {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+}
+
+.pair-history-container {
+    min-height: 410px;
+}
+
+.pair-history-container .dash-graph {
+    height: 380px !important;
+}
+
+.pair-history-note {
+    padding: 0 8px 6px;
+    color: var(--muted-text);
+    font-size: 0.72rem;
+    text-align: right;
+}

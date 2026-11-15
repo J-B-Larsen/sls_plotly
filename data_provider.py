@@ -52,6 +52,19 @@ class DataProvider:
     ):
         raise NotImplementedError
 
+    def get_pair_version_history(
+        self,
+        character,
+        picked_upgrade,
+        not_picked_upgrade,
+        picked_card,
+        not_picked_card,
+        ascensions=None,
+        act_segments=None,
+        hp_buckets=None,
+    ):
+        raise NotImplementedError
+
     def get_context_config(self):
         raise NotImplementedError
 
@@ -97,6 +110,19 @@ class SmallDatasetProvider(DataProvider):
         not_picked_card,
         dimension,
         versions=None,
+        ascensions=None,
+        act_segments=None,
+        hp_buckets=None,
+    ):
+        return pd.DataFrame()
+
+    def get_pair_version_history(
+        self,
+        character,
+        picked_upgrade,
+        not_picked_upgrade,
+        picked_card,
+        not_picked_card,
         ascensions=None,
         act_segments=None,
         hp_buckets=None,
@@ -403,6 +429,41 @@ class FullDatasetProvider(DataProvider):
             )
             rows.append({
                 **metadata,
+                "pickrate": preference,
+                "sample_size": sample_size,
+            })
+        return pd.DataFrame(rows)
+
+    def get_pair_version_history(
+        self,
+        character,
+        picked_upgrade,
+        not_picked_upgrade,
+        picked_card,
+        not_picked_card,
+        ascensions=None,
+        act_segments=None,
+        hp_buckets=None,
+    ):
+        """Return one selected pair's preference at each stored main version."""
+        rows = []
+        available_versions = set(self.store.versions)
+        for version in constants.main_versions:
+            if version not in available_versions:
+                continue
+            preference, sample_size = self._pair_preference(
+                character,
+                picked_upgrade,
+                not_picked_upgrade,
+                picked_card,
+                not_picked_card,
+                versions=[version],
+                ascensions=ascensions,
+                act_segments=act_segments,
+                hp_buckets=hp_buckets,
+            )
+            rows.append({
+                "version": version,
                 "pickrate": preference,
                 "sample_size": sample_size,
             })
