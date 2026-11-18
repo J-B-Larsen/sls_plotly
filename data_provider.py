@@ -12,6 +12,9 @@ from sls_plotly.filtering import filter_data
 import sls_plotly.constants as constants
 
 
+_EXPLORER_STATS = ("offered", "picked", "picked_win")
+_EXPLORER_POOLS = ("colored", "colorless")
+
 
 def _character_name(name):
     """Convert names from the aggregate store to the UI's character names."""
@@ -23,6 +26,18 @@ class DataProvider:
     """Return the same card tables regardless of where they are stored."""
 
     def get_card_data(self):
+        raise NotImplementedError
+
+    def get_card_explorer_data(
+        self,
+        *,
+        ascensions=None,
+        act_segments=None,
+        hp_buckets=None,
+    ):
+        raise NotImplementedError
+
+    def get_card_context_grid(self, card, color, *, ascensions=None):
         raise NotImplementedError
 
     def get_comparison_data(
@@ -86,6 +101,18 @@ class SmallDatasetProvider(DataProvider):
 
     def get_card_data(self):
         return self.carddatabase, self.rarity_sorted_list, self.card_data, self.patch_notes
+
+    def get_card_explorer_data(
+        self,
+        *,
+        ascensions=None,
+        act_segments=None,
+        hp_buckets=None,
+    ):
+        return self.card_data
+
+    def get_card_context_grid(self, card, color, *, ascensions=None):
+        return pd.DataFrame()
 
     def get_comparison_data(
         self,
@@ -167,50 +194,160 @@ class FullDatasetProvider(DataProvider):
         }
         self.pair_cache = {}
         self.patch_cache = {}
+        self.explorer_cache = {}
         self.cache_lock = Lock()
         self.card_data = None
-        
 
     def get_card_data(self):
-        if self.card_data is not None:
-            return self.carddatabase, self.rarity_sorted_list, self.card_data,self.patch_notes
+        if self.card_data is None:
+            self.card_data = self.get_card_explorer_data()
+        return self.carddatabase, self.rarity_sorted_list, self.card_data, self.patch_notes
+
+    def _accumulate_explorer_pool(
+        self,
+        statistics,
+        counts,
+        *,
+        store_character,
+        pool,
+        color,
+    ):
+        """Add one stored card pool's counters to explorer statistics."""
+        names = self.store.card_names(store_character, pool)
+        for index, name in enumerate(names):
+            for upgrade in (0, 1):
+                card_name = name + "+1" if upgrade else name
+                key = (color, card_name)
+                if key not in self.known_cards:
+                    continue
+
+                totals = statistics.setdefault(key, [0, 0, 0])
+                for offset, stat in enumerate(_EXPLORER_STATS):
+                    totals[offset] += int(counts[f"{pool}_{stat}"][upgrade, index])
+
+    def get_card_explorer_data(
+        self,
+        *,
+        ascensions=None,
+        act_segments=None,
+        hp_buckets=None,
+    ):
+        """Return card-level pick/win statistics for one explored context."""
+        cache_key = (
+            self._cache_selection(ascensions),
+            self._cache_selection(act_segments),
+            self._cache_selection(hp_buckets),
+        )
+        with self.cache_lock:
+            cached = self.explorer_cache.get(cache_key)
+        if cached is not None:
+            return cached
 
         statistics = {}
         array_names = [
             f"{pool}_{stat}"
-            for pool in ("colored", "colorless")
-            for stat in ("offered", "picked", "picked_win")
+            for pool in _EXPLORER_POOLS
+            for stat in _EXPLORER_STATS
         ]
+        aggregate_args = {
+            "ascensions": ascensions,
+            "act_segments": act_segments,
+            "hp_buckets": hp_buckets,
+        }
 
         for store_character in self.store.characters:
             character = _character_name(store_character)
-            counts = self.store.aggregate_arrays(array_names, character=store_character)
+            counts = self.store.aggregate_arrays(
+                array_names,
+                character=store_character,
+                **aggregate_args,
+            )
 
-            for pool, color in (("colored", character), ("colorless", "colorless")):
-                for index, name in enumerate(self.store.card_names(store_character, pool)):
-                    for upgrade in (0, 1):
-                        card_name = name + "+1" if upgrade else name
-                        key = (color, card_name)
-                        if key not in self.known_cards:
-                            continue
+            self._accumulate_explorer_pool(
+                statistics,
+                counts,
+                store_character=store_character,
+                pool="colored",
+                color=character,
+            )
+            self._accumulate_explorer_pool(
+                statistics,
+                counts,
+                store_character=store_character,
+                pool="colorless",
+                color="colorless",
+            )
 
-                        totals = statistics.setdefault(key, [0, 0, 0])
-                        for offset, stat in enumerate(("offered", "picked", "picked_win")):
-                            totals[offset] += int(
-                                counts[f"{pool}_{stat}"][upgrade, index]
-                            )
-
-        self.card_data = self.metadata.copy()
-        for index, row in self.card_data.iterrows():
+        result = self.metadata.copy()
+        for index, row in result.iterrows():
             offered, picked, wins = statistics.get(
                 (row["color"], row["name"]), (0, 0, 0)
             )
-            self.card_data.at[index, "total_offers"] = offered
-            self.card_data.at[index, "total_picks"] = picked
-            self.card_data.at[index, "pickrate"] = picked / offered if offered else 0.0
-            self.card_data.at[index, "winrate"] = wins / picked if picked else 0.0
+            result.at[index, "total_offers"] = offered
+            result.at[index, "total_picks"] = picked
+            result.at[index, "pickrate"] = picked / offered if offered else 0.0
+            result.at[index, "winrate"] = wins / picked if picked else 0.0
 
-        return self.carddatabase, self.rarity_sorted_list, self.card_data, self.patch_notes
+        with self.cache_lock:
+            self.explorer_cache.setdefault(cache_key, result)
+            return self.explorer_cache[cache_key]
+
+    def get_card_context_grid(self, card, color, *, ascensions=None):
+        """Return progression × HP pick-rate cells for one selected card."""
+        if not card or color == "curse":
+            return pd.DataFrame()
+
+        pool = "colorless" if color == "colorless" else "colored"
+        if pool == "colorless":
+            store_characters = self.store.characters
+        else:
+            try:
+                store_characters = [self.characters[color]]
+            except KeyError:
+                return pd.DataFrame()
+
+        base_card = card.removesuffix("+1")
+        upgraded = int(card.endswith("+1"))
+        names = self.store.card_names(store_characters[0], pool)
+        try:
+            card_index = names.index(base_card)
+        except ValueError:
+            return pd.DataFrame()
+
+        offered_name = f"{pool}_offered"
+        picked_name = f"{pool}_picked"
+        totals = None
+        for store_character in store_characters:
+            counts = self.store.aggregate_context_grid(
+                [offered_name, picked_name],
+                character=store_character,
+                ascensions=ascensions,
+            )
+            if totals is None:
+                totals = counts
+            else:
+                totals[offered_name] += counts[offered_name]
+                totals[picked_name] += counts[picked_name]
+
+        offered = totals[offered_name][:, :, upgraded, card_index]
+        picked = totals[picked_name][:, :, upgraded, card_index]
+        rows = []
+        for segment, (first_floor, last_floor) in enumerate(self.store.act_segments):
+            for bucket in range(self.store.hp_bucket_count):
+                offers = int(offered[segment, bucket])
+                picks = int(picked[segment, bucket])
+                rows.append({
+                    "segment": segment,
+                    "first_floor": first_floor,
+                    "last_floor": last_floor,
+                    "bucket": bucket,
+                    "first_hp": bucket * self.store.hp_bucket_size + 1,
+                    "last_hp": (bucket + 1) * self.store.hp_bucket_size,
+                    "offered": offers,
+                    "picked": picks,
+                    "pickrate": picks / offers if offers else np.nan,
+                })
+        return pd.DataFrame(rows)
 
     @staticmethod
     def _cache_selection(selection):

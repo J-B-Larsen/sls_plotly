@@ -96,6 +96,13 @@ class CardAggregateStore:
 
         return self._arrays[name]
 
+    def _requested_arrays(self, names: Iterable[str]) -> dict[str, np.ndarray]:
+        """Load each requested aggregate array once, preserving request order."""
+        selected_names = list(dict.fromkeys(names))
+        if not selected_names:
+            raise ValueError("At least one aggregate array must be requested")
+        return {name: self._array(name) for name in selected_names}
+
     def close(self) -> None:
         # np.load(..., mmap_mode='r') returns np.memmap objects. Closing the
         # underlying mmap is useful for applications that repeatedly open stores.
@@ -255,11 +262,7 @@ class CardAggregateStore:
         if character not in self.characters:
             raise ValueError(f"Unknown character: {character}")
 
-        selected_names = list(dict.fromkeys(names))
-        if not selected_names:
-            raise ValueError("At least one aggregate array must be requested")
-
-        arrays = {name: self._array(name) for name in selected_names}
+        arrays = self._requested_arrays(names)
         accumulators = {
             name: np.zeros(array.shape[2:], dtype=np.uint64)
             for name, array in arrays.items()
@@ -321,6 +324,51 @@ class CardAggregateStore:
         finally:
             if executor is not None:
                 executor.shutdown()
+
+        return accumulators
+
+    def aggregate_context_grid(
+        self,
+        names: Iterable[str],
+        *,
+        character: str,
+        versions: str | Iterable[str] | None = None,
+        ascensions: int | Iterable[int] | None = None,
+    ) -> dict[str, np.ndarray]:
+        """Aggregate versions/ascensions while preserving progression and HP.
+
+        The returned arrays have ``(act_segment, hp_bucket, ...)`` shape. Only
+        the selected character/ascension context blocks are read from the mmap;
+        the full aggregate tensor is never materialized.
+        """
+        if character not in self.characters:
+            raise ValueError(f"Unknown character: {character}")
+
+        arrays = self._requested_arrays(names)
+        grid_shape = (len(self.act_segments), self.hp_bucket_count)
+        accumulators = {
+            name: np.zeros((*grid_shape, *array.shape[2:]), dtype=np.uint64)
+            for name, array in arrays.items()
+        }
+
+        selected_versions = self._version_indices(versions)
+        selected_ascensions = self._normalize_selection(ascensions, self.ascensions)
+        version_runs = self._contiguous_runs(selected_versions)
+        contexts_per_ascension = len(self.act_segments) * self.hp_bucket_count
+
+        for ascension in selected_ascensions:
+            context_start = self.context_index(character, ascension, 0, 0)
+            context_end = context_start + contexts_per_ascension
+
+            for name, array in arrays.items():
+                destination = accumulators[name]
+                for version_start, version_end in version_runs:
+                    source = array[
+                        context_start:context_end,
+                        version_start:version_end,
+                    ]
+                    reduced = np.sum(source, axis=1, dtype=np.uint64)
+                    destination += reduced.reshape((*grid_shape, *array.shape[2:]))
 
         return accumulators
 

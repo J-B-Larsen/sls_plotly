@@ -268,32 +268,103 @@ def build_heatmap_tab(context):
     )
 
 
-def build_card_explorer_tab(card_data):
-    """Build the card-level pick/win-rate explorer tab."""
+def build_card_explorer_tab(card_data, context):
+    """Build the linked card-level pick/win-rate explorer tab."""
+    ascension_options = [
+        {"label": "All", "value": "all"},
+        *[
+            {"label": f"A{ascension}", "value": ascension}
+            for ascension in context["ascensions"]
+        ],
+    ]
+
+    controls = html.Div(
+        className="controls-panel card-explorer-controls",
+        children=[
+            _labeled_control(
+                "Card",
+                dcc.Dropdown(
+                    id="card-select-explorer",
+                    options=_options(card_data["name"].unique().tolist()),
+                    placeholder="Search for a card",
+                ),
+                class_name="search-control",
+            ),
+            _labeled_control(
+                "Ascension",
+                dcc.RadioItems(
+                    id="explorer-ascension",
+                    options=ascension_options,
+                    value="all",
+                    inline=True,
+                ),
+                class_name="filter-control",
+            ),
+            html.Button(
+                "Reset context brush",
+                id="explorer-context-reset",
+                n_clicks=0,
+            ),
+            html.Div(
+                id="explorer-context-label",
+                className="explorer-context-label",
+            ),
+        ],
+    )
+
+    scatter_card = html.Div(
+        className="chart-card scatter-graph-container",
+        children=[
+            html.H3(
+                "Card Pick Rate vs Win Rate",
+                className="card-explorer-plot-title",
+            ),
+            html.Div(
+                className="card-explorer-plot-grid",
+                children=[
+                    dcc.Graph(
+                        id="pickrate-horizon",
+                        className="pickrate-horizon-graph",
+                        config={"displayModeBar": False},
+                    ),
+                    html.Div(className="horizon-corner-spacer"),
+                    dcc.Graph(
+                        id="pick/winrate",
+                        className="card-scatter-graph",
+                    ),
+                    dcc.Graph(
+                        id="winrate-horizon",
+                        className="winrate-horizon-graph",
+                        config={"displayModeBar": False},
+                    ),
+                ],
+            ),
+        ],
+    )
+
+    context_card = html.Div(
+        className="chart-card card-context-grid-container",
+        children=[
+            dcc.Graph(
+                id="card-context-heatmap",
+                config={"modeBarButtonsToRemove": ["lasso2d"]},
+            )
+        ],
+    )
+
+    charts = html.Div(
+        className="card-explorer-graphs",
+        children=[scatter_card, context_card],
+    )
+
     return dcc.Tab(
         label="Card data explorer",
         value="Card data explorer",
         className="row",
         children=[
-            html.Div(
-                className="chart-card search-control",
-                children=[
-                    html.H2("Search for a card "),
-                    dcc.Dropdown(
-                        id="card-select-explorer",
-                        options=_options(card_data["name"].unique().tolist()),
-                    ),
-                ],
-            ),
-            html.Div(
-                className="top-row-graphs",
-                children=[
-                    html.Div(
-                        className="chart-card scatter-graph-container",
-                        children=[dcc.Graph(id="pick/winrate")],
-                    )
-                ],
-            ),
+            dcc.Store(id="explorer-context-store"),
+            controls,
+            charts,
         ],
     )
 
@@ -422,7 +493,7 @@ def create_layout(card_data, context):
             dcc.Tabs(
                 [
                     build_heatmap_tab(context),
-                    build_card_explorer_tab(card_data),
+                    build_card_explorer_tab(card_data, context),
                     build_balance_tab(card_data),
                     build_character_balance_tab(),
                 ]
