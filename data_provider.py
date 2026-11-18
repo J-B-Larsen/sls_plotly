@@ -19,8 +19,18 @@ def _character_name(name):
     return "silent" if name == "thesilent" else name
 
 
+def _patch_rates(data):
+    offers = data["total_offers"]
+    picks = data["total_picks"]
+    data["pickrate"] = 100 * picks / offers.where(offers > 0)
+    data["winrate"] = 100 * data["picked_wins"] / picks.where(picks > 0)
+    return data
+
+
 class DataProvider:
     """Return the same card tables regardless of where they are stored."""
+
+    has_patch_context = True
 
     def get_card_data(self):
         raise NotImplementedError
@@ -55,7 +65,9 @@ class DataProvider:
     def get_context_config(self):
         raise NotImplementedError
 
-    def get_comparison_per_patch(self, character):
+    def get_comparison_per_patch(
+        self, character, build_versions="main", ascension=None, floor=None
+    ):
         raise NotImplementedError
 
 
@@ -70,6 +82,8 @@ class SmallDatasetProvider(DataProvider):
             self.card_data,
         ) = load_data()
         self.patch_notes = load_patch_notes()
+        self.patch_data = pd.read_csv(Path(__file__).with_name("patch_counts.csv.gz"))
+        self.has_patch_context = {"ascension", "floor"}.issubset(self.patch_data.columns)
 
     def get_card_data(self):
         return self.carddatabase, self.rarity_sorted_list, self.card_data, self.patch_notes
@@ -114,15 +128,29 @@ class SmallDatasetProvider(DataProvider):
             "hp_bucket_count": 20,
         }
 
-    def get_comparison_per_patch(self, character="silent"):
-        """Return card pick and win rates for every stored build version."""
-        project_root = Path(__file__).resolve().parent.parent
-        patch_data = pd.read_json(project_root / "mock_data.json")
-        selected_character = _character_name(character)
-        patch_data = patch_data[
-            patch_data["character"].map(_character_name) == selected_character
+    def get_comparison_per_patch(
+        self, character="silent", build_versions="main", ascension=None, floor=None
+    ):
+        data = self.patch_data
+        versions = constants.patches_for_group(build_versions)
+        rows = data[
+            (data["character"] == _character_name(character))
+            & data["patch"].isin(versions)
         ]
-        return patch_data
+        if not self.has_patch_context:
+            if ascension is not None or floor is not None:
+                raise ValueError("Run export_patch_counts.py to filter by Ascension or floor.")
+            return _patch_rates(rows.copy())
+
+        if ascension is not None:
+            rows = rows[rows["ascension"] == ascension]
+        if floor is not None:
+            rows = rows[rows["floor"] == floor]
+        counts = ["total_offers", "total_picks", "picked_wins"]
+        totals = rows.groupby(
+            ["character", "card", "patch"], as_index=False, sort=False
+        )[counts].sum()
+        return _patch_rates(totals)
 
 
 class FullDatasetProvider(DataProvider):
@@ -417,7 +445,9 @@ class FullDatasetProvider(DataProvider):
             "hp_bucket_count": self.store.hp_bucket_count,
         }
 
-    def get_comparison_per_patch(self, selected_character="THE_SILENT", build_versions="main"):
+    def get_comparison_per_patch(
+        self, selected_character="THE_SILENT", build_versions="main", ascension=None, floor=None
+    ):
         """Return card pick and win rates for every stored build version."""
         selected_character = _character_name(selected_character)
         if selected_character == "colorless":
@@ -436,14 +466,9 @@ class FullDatasetProvider(DataProvider):
         ]
         rows = []
         
-        if build_versions == "main":
-            versions = constants.main_versions
-        elif build_versions == "beta":
-            versions = constants.beta_versions
-        else:
-            versions = constants.build_versions
+        versions = constants.patches_for_group(build_versions)
 
-        cache_key = (selected_character, tuple(versions))
+        cache_key = (selected_character, tuple(versions), ascension, floor)
         with self.cache_lock:
             cached = self.patch_cache.get(cache_key)
         if cached is not None:
@@ -460,6 +485,8 @@ class FullDatasetProvider(DataProvider):
                     array_names,
                     character=store_character,
                     versions=[version],
+                    ascensions=ascension,
+                    act_segments=floor,
                 )
                 if counts is None:
                     counts = character_counts
@@ -492,12 +519,15 @@ class FullDatasetProvider(DataProvider):
                     {
                         "card": card["name"],
                         "patch": version,
-                        "pickrate": 100 * picked / offered if offered else 0.0,
-                        "winrate": 100 * wins / picked if picked else 0.0,
+                        "total_offers": offered,
+                        "total_picks": picked,
+                        "picked_wins": wins,
                     }
                 )
 
-        result = pd.DataFrame(rows)
+        result = _patch_rates(pd.DataFrame.from_records(
+            rows, columns=["card", "patch", "total_offers", "total_picks", "picked_wins"]
+        ))
         with self.cache_lock:
             self.patch_cache.setdefault(cache_key, result)
             return self.patch_cache[cache_key]

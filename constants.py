@@ -18,3 +18,11 @@ beta_versions = ["2018-07-12", "2018-06-21", "2018-08-09", "2018-07-05", "2018-0
 # Sort the versions chronologically
 main_versions.sort(key=build_versions.index)
 beta_versions.sort(key=build_versions.index)
+
+
+def patches_for_group(group):
+    if group == "main":
+        return main_versions
+    if group == "beta":
+        return beta_versions
+    return build_versions

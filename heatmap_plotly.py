@@ -41,7 +41,9 @@ def create_app(provider):
     card_data["color"] = card_data["color"].str.replace("+1", "", regex=False)
 
     app = Dash(__name__)
-    app.layout = create_layout(card_data, provider.get_context_config())
+    app.layout = create_layout(
+        card_data, provider.get_context_config(), provider.has_patch_context
+    )
 
     register_heatmap_callbacks(
         app,
