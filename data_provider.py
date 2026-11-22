@@ -242,6 +242,12 @@ class FullDatasetProvider(DataProvider):
     ):
         """Add one stored card pool's counters to explorer statistics."""
         names = self.store.card_names(store_character, pool)
+        
+        if pool == "colorless":
+            # Only include cards that are actually curses/wounds in the explorer.
+            curse_like_cards = ["Wound", "Wound+1", "Burn", "Burn+1", "Dazed", "Dazed+1", "Slimed", "Slimed+1", "Void", "Void+1"]
+            names = [name for name in names if name in curse_like_cards]
+        
         for index, name in enumerate(names):
             for upgrade in (0, 1):
                 card_name = name + "+1" if upgrade else name
@@ -282,7 +288,6 @@ class FullDatasetProvider(DataProvider):
             "act_segments": act_segments,
             "hp_buckets": hp_buckets,
         }
-
         for store_character in self.store.characters:
             character = _character_name(store_character)
             counts = self.store.aggregate_arrays(
@@ -307,6 +312,13 @@ class FullDatasetProvider(DataProvider):
             )
 
         result = self.metadata.copy()
+
+        
+        ## remove zero total_offers cards from the explorer data
+        result = result[result.apply(lambda row: statistics.get((row["color"], row["name"]), [0, 0, 0])[0] > 0, axis=1)]
+     
+        
+        
         for index, row in result.iterrows():
             offered, picked, wins = statistics.get(
                 (row["color"], row["name"]), (0, 0, 0)

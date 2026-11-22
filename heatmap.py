@@ -117,7 +117,7 @@ def _outline_selected_cell(figure, selected_cell, card_order_x, card_order_y):
         x1=x_index + 0.5,
         y0=y_index - 0.5,
         y1=y_index + 0.5,
-        line=dict(color="red", width=3),
+        line=dict(color="black", width=3 ),
         fillcolor="rgba(0,0,0,0)",
     )
 
