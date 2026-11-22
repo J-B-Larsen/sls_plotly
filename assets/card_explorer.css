@@ -1,0 +1,108 @@
+.card-explorer-controls {
+    align-items: center;
+}
+
+#explorer-context-reset {
+    padding: 8px 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+}
+
+.explorer-context-label {
+    flex: 1 1 260px;
+    color: var(--muted-text);
+    font-size: 0.85rem;
+}
+
+.card-explorer-graphs {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(420px, 1fr);
+    gap: 18px;
+    align-items: stretch;
+}
+
+.card-explorer-graphs .scatter-graph-container {
+    width: 100%;
+    min-height: 0;
+    height: auto;
+    aspect-ratio: auto;
+}
+
+
+.card-explorer-plot-title {
+    margin: 2px 0 8px 4px;
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.card-explorer-plot-grid {
+    --horizon-size: 140px;
+    --horizon-gap: 7px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--horizon-size);
+    grid-template-rows: var(--horizon-size) auto;
+    gap: var(--horizon-gap);
+    min-width: 0;
+}
+
+.pickrate-horizon-graph {
+    grid-column: 1;
+    grid-row: 1;
+    height: var(--horizon-size) !important;
+    min-height: 0;
+}
+
+.horizon-corner-spacer {
+    grid-column: 2;
+    grid-row: 1;
+}
+
+.card-scatter-graph {
+    grid-column: 1;
+    grid-row: 2;
+    width: 100%;
+    aspect-ratio: 0.995 / 1;
+    min-height: 0;
+}
+
+.winrate-horizon-graph {
+    grid-column: 2;
+    grid-row: 2;
+    width: var(--horizon-size) !important;
+    height: 100% !important;
+    min-height: 0;
+}
+
+.card-explorer-graphs .card-context-grid-container {
+    min-height: 0;
+    height: auto;
+    align-self: stretch;
+    aspect-ratio: auto;
+}
+
+.card-explorer-graphs .scatter-graph-container .dash-graph,
+.card-explorer-graphs .card-context-grid-container .dash-graph {
+    min-height: 0;
+}
+
+.card-explorer-graphs .card-context-grid-container .dash-graph {
+    height: 100% !important;
+}
+
+@media (max-width: 1250px) {
+    .card-explorer-graphs {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .card-explorer-plot-grid {
+        --horizon-size: 120px;
+    }
+
+    .card-explorer-graphs .card-context-grid-container {
+        min-height: 900px;
+        height: 900px;
+    }
+}

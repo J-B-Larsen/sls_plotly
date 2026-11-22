@@ -307,173 +307,23 @@ body {
     margin-top: 16px;
 }
 
-/* The patch workspace keeps overview and detail in view on desktop screens. */
-#app-container:has(.balance-dashboard) {
-    padding: 16px 24px;
-}
-
-#app-container:has(.balance-dashboard) #top-row {
-    margin-bottom: 12px;
-}
-
-#app-container:has(.balance-dashboard) #top-row h1 {
-    font-size: 1.6rem;
-}
-
-.balance-dashboard {
-    margin-top: 12px;
-    color: var(--text);
-}
-
-.balance-toolbar, .balance-panel {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 12px 16px;
+.heatmap-rhs {
+    display: grid;
+    gap: 16px;
     min-width: 0;
 }
 
-.balance-filters {
-    display: grid;
-    grid-template-columns: minmax(140px, 1fr) minmax(230px, 2fr) minmax(170px, 1.2fr) minmax(150px, 1fr);
-    gap: 14px;
+.pair-history-container {
+    min-height: 410px;
 }
 
-.balance-filter { min-width: 0; }
-.balance-filter > label, .balance-choice legend {
-    display: block;
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: #485864;
-    margin-bottom: 4px;
+.pair-history-container .dash-graph {
+    height: 380px !important;
 }
 
-.balance-shared-choices {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px 28px;
-    margin-top: 10px;
-}
-
-.balance-choice { border: 0; padding: 0; margin: 0; min-width: 0; }
-.balance-segments { display: flex; flex-wrap: wrap; gap: 4px; }
-.balance-segments label {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 5px 9px;
-    border: 1px solid var(--border);
-    border-radius: 5px;
-    background: #f5f7f8;
-    font-size: 0.85rem;
-    cursor: pointer;
-}
-.balance-segments label:has(input:checked) { background: #e7f2ef; border-color: #12655c; color: #124d46; }
-.balance-segments input { margin: 0; accent-color: #12655c; }
-.balance-segments label:focus-within { outline: 2px solid #12655c; outline-offset: 2px; }
-
-.balance-context-bar {
-    display: flex;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 4px 16px;
-    padding: 8px 2px 5px;
-    color: #485864;
-    font-size: 0.8rem;
-}
-
-.balance-comparison-status {
-    display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 4px 16px;
-    min-height: 24px;
-    margin-bottom: 8px;
-    font-size: 0.8rem;
-}
-.balance-comparison-status span { color: #485864; }
-
-.balance-workspace {
-    display: grid;
-    grid-template-columns: minmax(360px, 0.9fr) minmax(0, 1.6fr);
-    gap: 14px;
-    align-items: start;
-}
-.balance-panel h2 { margin: 0; font-size: 1rem; font-weight: 650; }
-.balance-panel p { margin: 7px 0 0; }
-.balance-muted { color: #485864; font-size: 0.78rem; line-height: 1.4; }
-
-.balance-ranking-panel { display: flex; flex-direction: column; min-height: 0; }
-.balance-ranking-scroll { max-height: clamp(260px, calc(100vh - 700px), 560px); overflow: auto; margin-top: 6px; }
-#balance-ranking { width: 100%; }
-
-.balance-overview, .balance-detail {
-    display: grid;
-    align-content: start;
-    gap: 14px;
-    min-width: 0;
-    min-height: 0;
-}
-.balance-history-panel { display: flex; flex-direction: column; height: clamp(390px, calc(100vh - 600px), 560px); }
-.balance-history-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.balance-card-picker { flex: 0 1 230px; min-width: 170px; }
-#balance-figure { width: 100%; flex: 1; min-height: 240px; }
-.balance-range-heading { display: flex; justify-content: space-between; gap: 12px; align-items: center; font-size: 0.78rem; }
-#balance-window { font-variant-numeric: tabular-nums; }
-#balance-range { width: auto; margin: 4px 22px 0; flex-shrink: 0; }
-.balance-axis-note { margin-top: 2px !important; }
-
-.balance-dashboard button { cursor: pointer; }
-#balance-reset-range {
-    padding: 4px 8px;
-    border: 1px solid #12655c;
-    border-radius: 4px;
-    color: #12655c;
-    background: var(--surface);
-    font: inherit;
-    white-space: nowrap;
-}
-#balance-reset-range:hover { background: #edf5f3; }
-.balance-dashboard button:focus-visible, .balance-dashboard summary:focus-visible {
-    outline: 2px solid #12655c;
-    outline-offset: 3px;
-}
-
-.balance-note-panel { max-height: 220px; overflow: auto; }
-.balance-patch-detail { font-size: 0.8rem; line-height: 1.45; margin-top: 8px; }
-.balance-patch-detail ul { padding-left: 18px; margin: 6px 0; }
-.balance-patch-detail details { margin-top: 8px; }
-.balance-dashboard summary { cursor: pointer; font-size: 0.8rem; font-weight: 600; }
-
-.balance-table { overflow-x: auto; margin-top: 8px; }
-.balance-table table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 0.8rem; }
-.balance-table th, .balance-table td {
-    padding: 7px 8px;
+.pair-history-note {
+    padding: 0 8px 6px;
+    color: var(--muted-text);
+    font-size: 0.72rem;
     text-align: right;
-    white-space: nowrap;
-    border-bottom: 1px solid #e4e8eb;
-}
-.balance-table th:first-child, .balance-table td:first-child { text-align: left; }
-.balance-table small { display: block; margin-top: 2px; font-size: 0.7rem; color: #485864; }
-.balance-delta { font-weight: 600; }
-
-.balance-footnote { margin: 8px 0 0; color: #485864; font-size: 0.75rem; }
-
-@media (max-width: 1100px) {
-    .balance-workspace { grid-template-columns: 1fr; }
-    .balance-ranking-scroll { max-height: 390px; }
-    .balance-history-panel { height: 420px; }
-    .balance-filters { grid-template-columns: 1fr 1.6fr; }
-}
-
-@media (max-width: 650px) {
-    #app-container:has(.balance-dashboard) { padding: 12px 10px; }
-    .balance-filters { grid-template-columns: 1fr; }
-    .balance-shared-choices { gap: 12px; }
-    .balance-history-heading { flex-wrap: wrap; }
-    .balance-card-picker { flex-basis: 100%; }
-    .balance-history-panel { height: 520px; }
-    .balance-toolbar, .balance-panel { padding: 12px; }
-    .balance-range-heading { flex-wrap: wrap; gap: 5px; }
-    .balance-table th, .balance-table td { padding: 6px 4px; }
 }

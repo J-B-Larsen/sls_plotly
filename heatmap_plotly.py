@@ -51,7 +51,7 @@ def create_app(provider):
         card_database,
         rarity_order,
     )
-    register_card_explorer_callbacks(app, card_data)
+    register_card_explorer_callbacks(app, provider, card_data)
     register_balance_callbacks(app, provider, card_data, patch_notes)
     return app
 
