@@ -57,7 +57,7 @@ def add_rarity_lines(figure, card_order, card_database):
             y1=1,
             xref="x",
             yref="paper",
-            line=dict(color="green", width=2, dash="dash"),
+            line=dict(color="black", width=2, dash="dash"),
         )
         figure.add_shape(
             type="line",
@@ -67,7 +67,7 @@ def add_rarity_lines(figure, card_order, card_database):
             y1=boundary,
             xref="paper",
             yref="y",
-            line=dict(color="green", width=2, dash="dash"),
+            line=dict(color="black", width=2, dash="dash"),
         )
 
 

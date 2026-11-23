@@ -101,6 +101,9 @@ def _preference_deviation_bar(
             y=preference - 0.5,
             base=0.5,
             customdata=list(zip(context["pickrate"], context["sample_size"])),
+            marker_color=[
+                "#BF7D2C" if p < 0.5 else "#056A62" for p in preference
+            ],
             hovertemplate=(
                 "Picked card: " + picked_card + "<br>"
                 "Not picked card: " + not_picked_card + "<br>"
