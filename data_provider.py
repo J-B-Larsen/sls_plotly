@@ -244,9 +244,12 @@ class FullDatasetProvider(DataProvider):
         names = self.store.card_names(store_character, pool)
         
         if pool == "colorless":
-            # Only include cards that are actually curses/wounds in the explorer.
+            # Only include cards that are actually curses/wounds in the explorer
             curse_like_cards = ["Wound", "Wound+1", "Burn", "Burn+1", "Dazed", "Dazed+1", "Slimed", "Slimed+1", "Void", "Void+1"]
-            names = [name for name in names if name in curse_like_cards]
+            for name in names:
+                if name not in curse_like_cards:
+                    names.remove(name)
+            
         
         for index, name in enumerate(names):
             for upgrade in (0, 1):

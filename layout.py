@@ -518,7 +518,6 @@ def create_layout(card_data, context, has_patch_context=True):
                     build_heatmap_tab(context),
                     build_card_explorer_tab(card_data, context),
                     build_balance_tab(card_data),
-                    build_character_balance_tab(),
                 ]
             ),
         ],
