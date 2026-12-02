@@ -9,6 +9,7 @@ from sls_plotly.balance_patches import ASCENSION_STYLES, METRICS
 
 
 def patch_history(card_tables, builds, metric):
+
     figure = go.Figure()
     peaks = []
     has_values = False

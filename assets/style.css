@@ -356,7 +356,7 @@ body {
 
 .balance-filters {
     display: grid;
-    grid-template-columns: minmax(140px, 1fr) minmax(230px, 2fr) minmax(170px, 1.2fr) minmax(150px, 1fr);
+    grid-template-columns: minmax(140px, 1fr) minmax(170px, 1.2fr) minmax(150px, 1fr);
     gap: 14px;
 }
 
@@ -439,22 +439,20 @@ body {
 .balance-history-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .balance-card-picker { flex: 0 1 230px; min-width: 170px; }
 #balance-figure { width: 100%; flex: 1; min-height: 240px; }
-.balance-range-heading { display: flex; justify-content: space-between; gap: 12px; align-items: center; font-size: 0.78rem; }
+.balance-range-filter {
+    display: grid;
+    grid-template-columns: minmax(140px, auto) minmax(220px, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+    margin-top: 10px;
+    margin-bottom: 120px;
+    font-size: 0.78rem;
+}
 #balance-window { font-variant-numeric: tabular-nums; }
-#balance-range { width: auto; margin: 4px 22px 0; flex-shrink: 0; }
+#balance-range { width: auto; margin: 4px 12px 0; min-width: 0; }
 .balance-axis-note { margin-top: 2px !important; }
 
 .balance-dashboard button { cursor: pointer; }
-#balance-reset-range {
-    padding: 4px 8px;
-    border: 1px solid #12655c;
-    border-radius: 4px;
-    color: #12655c;
-    background: var(--surface);
-    font: inherit;
-    white-space: nowrap;
-}
-#balance-reset-range:hover { background: #edf5f3; }
 .balance-dashboard button:focus-visible, .balance-dashboard summary:focus-visible {
     outline: 2px solid #12655c;
     outline-offset: 3px;
@@ -480,6 +478,18 @@ body {
 
 .balance-footnote { margin: 8px 0 0; color: #485864; font-size: 0.75rem; }
 
+.vector-status { color: #485864; font-size: 0.78rem; }
+.vector-graph-card {
+    aspect-ratio: 1 / 1;
+    min-height: 0;
+    width: 100%;
+    border: 1px solid #dce3e6;
+    border-radius: 12px;
+    background: #fff;
+    overflow: hidden;
+}
+.vector-footnote { margin: 0; color: #485864; font-size: 0.75rem; }
+
 @media (max-width: 1100px) {
     .balance-workspace { grid-template-columns: 1fr; }
     .balance-ranking-scroll { max-height: 390px; }
@@ -495,6 +505,7 @@ body {
     .balance-card-picker { flex-basis: 100%; }
     .balance-history-panel { height: 520px; }
     .balance-toolbar, .balance-panel { padding: 12px; }
-    .balance-range-heading { flex-wrap: wrap; gap: 5px; }
+    .balance-range-filter { grid-template-columns: 1fr; gap: 8px; margin-bottom: 120px; }
+    .balance-range-filter > label, #balance-range { grid-column: 1 / -1; }
     .balance-table th, .balance-table td { padding: 6px 4px; }
 }

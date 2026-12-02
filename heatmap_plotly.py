@@ -14,6 +14,7 @@ from sls_plotly.card_explorer_callbacks import register_card_explorer_callbacks
 from sls_plotly.data_provider import create_data_provider
 from sls_plotly.heatmap_callbacks import register_heatmap_callbacks
 from sls_plotly.layout import create_layout
+from sls_plotly.patch_vector_callbacks import register_patch_vector_callbacks
 
 
 def parse_args():
@@ -53,6 +54,7 @@ def create_app(provider):
     )
     register_card_explorer_callbacks(app, provider, card_data)
     register_balance_callbacks(app, provider, card_data, patch_notes)
+    register_patch_vector_callbacks(app, provider)
     return app
 
 

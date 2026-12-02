@@ -262,7 +262,7 @@ def _scatter_trace(pool, pool_data, character, selected_card):
         name=pool.title(),
         marker=dict(
             color=COLORS.get(pool, "#777777"),
-            size=[10.0 if value else 7.0 for value in highlighted],
+            size=10,
             symbol=["triangle-up" if value else "circle" for value in upgraded],
             line=dict(
                 width=[3 if value else 0 for value in is_selected],

@@ -1,14 +1,19 @@
 """Checks for separate difficulty comparisons and missing observations."""
 
 import unittest
+from unittest.mock import patch
 
 import pandas as pd
 from dash import Dash, html
 
+from sls_plotly import constants
 from sls_plotly.Connected_scatterplot import patch_history
 from sls_plotly.balance_callbacks import register_balance_callbacks, select_card, selected_tables
 from sls_plotly.balance_patches import comparison_changes, rank_cards, surrounding_builds, build_date
 from sls_plotly.data_provider import _patch_rates
+from sls_plotly.layout import build_balance_tab
+from sls_plotly.patch_vector_callbacks import patch_vector_figure
+from sls_plotly.patch_vector_callbacks import register_patch_vector_callbacks
 
 
 VERSIONS = ["2019-01-01", "2019-02-01", "2019-03-01"]
@@ -51,6 +56,164 @@ class BalanceViewsTest(unittest.TestCase):
         self.assertNotIn("B", by_level["Ascension 20"])
         self.assertNotIn("C", by_level["Ascension 20"])
         self.assertTrue(any(note.text == "A20: —" for note in figure.layout.annotations))
+
+    def test_patch_vector_uses_pick_and_win_rate_changes(self):
+        figure = patch_vector_figure(
+            self.tables,
+            ["A"],
+            VERSIONS[0],
+            VERSIONS[1],
+            0,
+        )
+        changes = {
+            trace.name: (trace.x[0], trace.y[0])
+            for trace in figure.data
+        }
+        self.assertEqual(changes["Ascension 0"], (-20.0, -25.0))
+        self.assertEqual(changes["Ascension 20"], (30.0, 15.0))
+
+    def test_patch_vector_shows_distribution_and_keeps_ten_longest(self):
+        names = [chr(ord("A") + index) for index in range(12)]
+        tables = {}
+        for level, start in ((0, 0), (20, 6)):
+            records = []
+            for index, name in enumerate(names[start:start + 6], start=start + 1):
+                records.extend([
+                    {"card": name, "patch": VERSIONS[0], "pickrate": 0, "winrate": 0},
+                    {"card": name, "patch": VERSIONS[1], "pickrate": index, "winrate": 0},
+                ])
+            tables[level] = pd.DataFrame(records)
+
+        figure = patch_vector_figure(
+            tables,
+            names,
+            VERSIONS[0],
+            VERSIONS[1],
+            0,
+        )
+
+        density = next(
+            trace for trace in figure.data
+            if trace.type == "histogram2dcontour"
+        )
+        individual_traces = [
+            trace for trace in figure.data
+            if trace.name.startswith("Ascension ")
+        ]
+        self.assertEqual(len(density.x), 12)
+        self.assertEqual(sum(len(trace.x) for trace in individual_traces), 10)
+        self.assertEqual(len(figure.layout.shapes), 2)
+        self.assertTrue(all(shape.layer == "above" for shape in figure.layout.shapes))
+        self.assertEqual(
+            {(shape.x0, shape.y0, shape.x1, shape.y1) for shape in figure.layout.shapes},
+            {(0, 0, 0, 1), (0, 0, 1, 0)},
+        )
+
+    def test_patch_vector_is_part_of_balance_tab(self):
+        tab = build_balance_tab(pd.DataFrame({
+            "name": ["Backflip"],
+            "color": ["silent"],
+        }))
+        component_ids = {
+            component.id
+            for component in tab._traverse()
+            if getattr(component, "id", None)
+        }
+        self.assertIn("patch-vector", component_ids)
+        self.assertIn("balance-range", component_ids)
+        self.assertNotIn("balance-patch", component_ids)
+        self.assertNotIn("vector-pool", component_ids)
+        self.assertIn(
+            "Patch to investigate",
+            [
+                component.children
+                for component in tab._traverse()
+                if getattr(component, "htmlFor", None) == "balance-range"
+            ],
+        )
+
+    def test_patch_vector_draws_pooled_nan_and_none_levels(self):
+        pooled = counts([
+            ["A", VERSIONS[0], 100, 40, 20],
+            ["A", VERSIONS[1], 100, 60, 30],
+        ])
+        for pooled_level in ("pooled", None, float("nan")):
+            figure = patch_vector_figure(
+                {pooled_level: pooled},
+                ["A"],
+                VERSIONS[0],
+                VERSIONS[1],
+                0,
+            )
+            pooled_trace = next(
+                trace for trace in figure.data
+                if trace.name == "Ascensions 0 + 20 pooled"
+            )
+            self.assertEqual(pooled_trace.x[0], 20)
+            self.assertEqual(pooled_trace.y[0], 0)
+
+    def test_patch_vector_callback_uses_balance_filters_and_range(self):
+        app = Dash(__name__, suppress_callback_exceptions=True)
+        app.layout = html.Div()
+
+        class Provider:
+            has_patch_context = True
+
+            def get_comparison_per_patch(self, *args):
+                self.args = args
+                return counts([
+                    ["A", VERSIONS[0], 100, 40, 20],
+                    ["A", VERSIONS[1], 100, 60, 30],
+                    ["A", VERSIONS[2], 100, 70, 40],
+                ])
+
+        provider = Provider()
+        register_patch_vector_callbacks(app, provider)
+        callback = next(
+            value
+            for value in app.callback_map.values()
+            if any(out.component_id == "patch-vector" for out in value["output"])
+        )
+        input_ids = [item["id"] for item in callback["inputs"]]
+        self.assertEqual(input_ids, [
+            "balance-pool",
+            "balance-group",
+            "balance-range",
+            "balance-ascension",
+            "balance-floor",
+            "balance-upgrade",
+        ])
+
+        with patch(
+            "sls_plotly.patch_vector_callbacks.constants.patches_for_group",
+            return_value=VERSIONS,
+        ):
+            client = app.server.test_client()
+            response = client.post("/_dash-update-component", json={
+                "output": next(
+                    key for key, value in app.callback_map.items()
+                    if any(out.component_id == "patch-vector" for out in value["output"])
+                ),
+                "outputs": [{"id": out.component_id, "property": out.component_property}
+                            for out in callback["output"]],
+                "inputs": [
+                    {"id": "balance-pool", "property": "value", "value": "THE_SILENT"},
+                    {"id": "balance-group", "property": "value", "value": "main"},
+                    {"id": "balance-range", "property": "value", "value": [0, 2]},
+                    {"id": "balance-ascension", "property": "value", "value": 0},
+                    {"id": "balance-floor", "property": "value", "value": "all"},
+                    {"id": "balance-upgrade", "property": "value", "value": 0},
+                ],
+                "state": [],
+                "changedPropIds": ["balance-range.value"],
+            })
+        self.assertEqual(response.status_code, 200, response.data)
+        figure = response.get_json()["response"]["patch-vector"]["figure"]
+        self.assertEqual(
+            figure["layout"]["title"]["text"],
+            f"{VERSIONS[0]} <b>→</b> {VERSIONS[2]}",
+        )
+        self.assertEqual(provider.args, ("THE_SILENT", "main", 0, None))
 
     def test_ranking_uses_largest_absolute_change_in_either_level(self):
         figure, _ = rank_cards(self.tables, ["B", "A"], VERSIONS[:2], "pickrate", "A")
@@ -121,11 +284,16 @@ class BalanceInteractionTest(unittest.TestCase):
         notes = pd.DataFrame([
             {"name": "Named", "changes": {"date": "14-01-2020", "patch": "Update", "lines": ["Changed cost."]}},
             {"name": "Other", "changes": {"date": "01-07-2019", "patch": "Earlier", "lines": ["Changed effect."]}},
+            {"name": "Unseen", "changes": {"date": "23-01-2019", "patch": "V1.0 - Patch",
+                                           "lines": ["Version 1.0 update."]}},
+            {"name": "Unseen", "changes": {"date": "01-07-2019", "patch": "V1.1 - Patch",
+                                           "lines": ["Version 1.1 update."]}},
+            {"name": "Unseen", "changes": {"date": "14-01-2020", "patch": "V2.0 - Major Update",
+                                           "lines": ["Version 2.0 update."]}},
         ])
         cards = pd.DataFrame({"name": ["Named", "Other"], "color": ["silent", "silent"]})
         register_balance_callbacks(self.app, Provider(), cards, notes)
         self.client = self.app.server.test_client()
-        self.patch = "2020-01-14|Update"
 
     def invoke(self, output_id, values, changed):
         key, callback = next((key, value) for key, value in self.app.callback_map.items()
@@ -143,11 +311,15 @@ class BalanceInteractionTest(unittest.TestCase):
 
     def test_manual_card_selection_updates_evidence_without_reset_path(self):
         values = {
-            "balance-range": [0, 17], "balance-card": "Other", "balance-pool": "THE_SILENT",
-            "balance-group": "main", "balance-patch": self.patch, "balance-ascension": "compare",
+            "balance-range": [0, 1], "balance-card": "Other", "balance-pool": "THE_SILENT",
+            "balance-group": "main", "balance-ascension": "compare",
             "balance-floor": "all", "balance-metric": "pickrate", "balance-upgrade": 0,
         }
-        result = self.invoke("balance-title", values, "balance-card.value")
+        with patch(
+            "sls_plotly.balance_callbacks.constants.patches_for_group",
+            return_value=["2019-07-05", "2020-01-27"],
+        ):
+            result = self.invoke("balance-title", values, "balance-card.value")
         self.assertEqual(result["balance-title"]["children"], "Other · Pick rate")
         self.assertEqual(result["balance-evidence-title"]["children"], "Other · before / after")
         figure = result["balance-ranking"]["figure"]
@@ -157,50 +329,76 @@ class BalanceInteractionTest(unittest.TestCase):
         self.assertEqual(cells[1]["props"]["children"][0]["props"]["children"], "10.00%")
         self.assertEqual(cells[2]["props"]["children"][0]["props"]["children"], "30.00%")
 
-        # A card change must not feed back through regenerated note controls and
-        # write the patch or card selector. Traverse all downstream callbacks.
-        reached, pending = set(), ["balance-card.value"]
-        while pending:
-            source = pending.pop()
-            for callback in self.app.callback_map.values():
-                if source not in [item["id"] + "." + item["property"] for item in callback["inputs"]]:
-                    continue
-                for out in callback["output"]:
-                    target = out.component_id + "." + out.component_property
-                    if target not in reached:
-                        reached.add(target)
-                        pending.append(target)
-        self.assertNotIn("balance-patch.value", reached)
-        self.assertNotIn("balance-card.value", reached)
+    def test_patch_range_marks_every_version(self):
+        with patch(
+            "sls_plotly.balance_callbacks.constants.patches_for_group",
+            return_value=VERSIONS,
+        ):
+            result = self.invoke("balance-range", {
+                "balance-group": "main",
+            }, "balance-group.value")
+        marks = result["balance-range"]["marks"]
+        maximum = result["balance-range"]["max"]
+        self.assertEqual({int(index) for index in marks}, set(range(maximum + 1)))
+        self.assertEqual(marks["1"]["label"], VERSIONS[1])
+        self.assertEqual(marks["0"]["style"]["marginLeft"], "8px")
+        self.assertEqual(marks["0"]["style"]["top"], "16px")
 
-    def test_refreshing_patch_options_does_not_reselect_the_same_patch(self):
-        result = self.invoke("balance-patch", {
-            "balance-pool": "THE_SILENT", "balance-group": "main", "balance-patch": self.patch,
-        }, "balance-group.value")
-        self.assertNotIn("value", result["balance-patch"])
+    def test_range_displays_patch_notes_for_selected_card(self):
+        values = {
+            "balance-range": [0, 1], "balance-card": "Named", "balance-pool": "THE_SILENT",
+            "balance-group": "main", "balance-ascension": "compare", "balance-floor": "all",
+            "balance-metric": "pickrate", "balance-upgrade": 0,
+        }
+        with patch(
+            "sls_plotly.balance_callbacks.constants.patches_for_group",
+            return_value=["2019-07-05", "2020-01-27"],
+        ):
+            result = self.invoke("balance-title", values, "balance-range.value")
+        status = result["balance-comparison-status"]["children"]
+        self.assertIn("2 patch updates", status[1]["props"]["children"])
+        details = result["balance-patch-detail"]["children"]
+        self.assertEqual(
+            details["props"]["children"][0]["props"]["children"][0]["props"]["children"],
+            "14 Jan 2020 · Update",
+        )
+        self.assertIn("Cards named in selected range", result["balance-ranking-title"]["children"])
 
-    def test_patch_change_keeps_card_even_when_not_named_in_patch(self):
-        self.assertEqual(select_card(["Named", "Other"], {"Named"}, "Other", None, "balance-patch"), "Other")
+    def test_selected_card_patch_notes_mark_before_and_after_builds(self):
+        builds = constants.patches_for_group("main")
+        values = {
+            "balance-range": [0, len(builds) - 1], "balance-card": "Named", "balance-pool": "THE_SILENT",
+            "balance-group": "main", "balance-ascension": "compare", "balance-floor": "all",
+            "balance-metric": "pickrate", "balance-upgrade": 0,
+        }
+        for card, patch_date in (("Named", "2020-01-14"), ("Other", "2019-07-01")):
+            values["balance-card"] = card
+            result = self.invoke("balance-title", values, "balance-card.value")
+            shapes = result["balance-figure"]["figure"]["layout"]["shapes"]
+            actual_indices = {
+                round((float(shape["x0"]) + float(shape["x1"])) / 2)
+                for shape in shapes
+            }
+            update_build = next(
+                build for build in builds if build_date(build) >= build_date(patch_date)
+            )
+            expected_indices = {builds.index(update_build)}
+            self.assertEqual(actual_indices, expected_indices)
+
+    def test_card_selector_does_not_depend_on_patch_note_selection(self):
         selector = next(value for value in self.app.callback_map.values()
                         if any(out.component_id == "balance-card" for out in value["output"]))
         self.assertNotIn("balance-patch", [item["id"] for item in selector["inputs"]])
-        result = self.invoke("balance-title", {
-            "balance-range": [0, 17], "balance-card": "Other", "balance-pool": "THE_SILENT",
-            "balance-group": "main", "balance-patch": self.patch, "balance-ascension": "compare",
-            "balance-floor": "all", "balance-metric": "pickrate", "balance-upgrade": 0,
-        }, "balance-patch.value")
-        self.assertEqual(result["balance-title"]["children"], "Other · Pick rate")
-        self.assertEqual(result["balance-patch-detail"]["children"][1]["props"]["children"],
-                         "Other is not named in this patch.")
+        self.assertNotIn("balance-patch", [item["id"] for item in selector["state"]])
 
     def test_chart_click_changes_card_and_invalid_pool_selection_is_replaced(self):
         result = self.invoke("balance-card", {
-            "balance-pool": "THE_SILENT", "balance-patch": self.patch, "balance-card": "Other",
+            "balance-pool": "THE_SILENT", "balance-card": "Other",
             "balance-ranking": {"points": [{"customdata": ["Named+1"]}]},
         }, "balance-ranking.clickData")
         self.assertEqual(result["balance-card"]["value"], "Named")
         result = self.invoke("balance-card", {
-            "balance-pool": "THE_SILENT", "balance-patch": self.patch, "balance-card": "Missing",
+            "balance-pool": "THE_SILENT", "balance-card": "Missing",
             "balance-ranking": None,
         }, "balance-pool.value")
         self.assertEqual(result["balance-card"]["value"], "Named")

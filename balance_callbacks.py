@@ -7,8 +7,9 @@ from sls_plotly import constants
 from sls_plotly.Connected_scatterplot import patch_history
 from sls_plotly.balance_patches import (
     ASCENSION_STYLES, BUILD_GROUPS, METRICS, build_date, card_label, context_label,
-    empty_chart, index_notes, mark_builds, rank_cards, surrounding_builds, visible_builds,
+    empty_chart, index_notes, mark_builds, rank_cards, visible_builds,
 )
+from sls_plotly.layout import patch_slider_marks
 
 
 def _cards_for_pool(card_data, pool):
@@ -16,10 +17,12 @@ def _cards_for_pool(card_data, pool):
     return sorted({name.removesuffix("+1") for name in card_data.loc[card_data["color"] == color, "name"]})
 
 
-def _notes_for_window(balance_notes, builds, names):
+def _notes_for_range(balance_notes, builds):
     first, last = build_date(builds[0]), build_date(builds[-1])
-    return {key: note for key, note in balance_notes.items()
-            if first <= note["date"] <= last and names.intersection(note["cards"])}
+    return {
+        key: note for key, note in balance_notes.items()
+        if first <= note["date"] <= last
+    }
 
 
 def note_title(note):
@@ -78,23 +81,21 @@ def comparison_table(card_tables, pair, metric):
     ])
 
 
-def patch_detail(note, notes, patch, name, pair):
-    lines = note["cards"].get(name, [])
-    result = [html.Strong(note_title(note))]
-    result.append(html.Ul([html.Li(line) for line in lines]) if lines
-                  else html.P(f"{name} is not named in this patch."))
-    if pair:
-        first, last = [build_date(version) for version in pair]
-        others = [entry for key, entry in notes.items()
-                  if key != patch and name in entry["cards"] and first <= entry["date"] <= last]
-        if others:
-            result.append(html.Details([
-                html.Summary(f"Other notes for this card in the interval ({len(others)})"),
-                *[html.Div([html.Strong(note_title(entry)), html.Ul([
-                    html.Li(line) for line in entry["cards"][name]
-                ])]) for entry in others],
-            ]))
-    return result
+def patch_details(notes, name):
+    entries = [
+        (note, note["cards"][name])
+        for note in notes.values()
+        if name in note["cards"]
+    ]
+    if not entries:
+        return html.P(f"No recorded updates for {card_label(name)} in this range.")
+    return html.Ul([
+        html.Li([
+            html.Strong(note_title(note)),
+            html.Ul([html.Li(line) for line in lines]),
+        ])
+        for note, lines in entries
+    ])
 
 
 def register_balance_callbacks(app, provider, card_data, patch_notes):
@@ -111,37 +112,21 @@ def register_balance_callbacks(app, provider, card_data, patch_notes):
     @app.callback(
         Output("balance-card", "options"), Output("balance-card", "value"),
         Input("balance-pool", "value"), Input("balance-ranking", "clickData"),
-        State("balance-patch", "value"), State("balance-card", "value"),
+        State("balance-card", "value"),
     )
-    def balance_cards(pool, clicked, patch, selected):
+    def balance_cards(pool, clicked, selected):
         cards = pool_cards(pool)
-        named = set(balance_notes.get(patch, {}).get("cards", {})).intersection(cards)
-        chosen = select_card(cards, named, selected, clicked, ctx.triggered_id)
+        chosen = select_card(cards, set(), selected, clicked, ctx.triggered_id)
         return [{"label": name, "value": name} for name in cards], chosen if chosen != selected else no_update
 
     @app.callback(
         Output("balance-range", "max"), Output("balance-range", "value"), Output("balance-range", "marks"),
-        Input("balance-group", "value"), Input("balance-reset-range", "n_clicks"),
+        Input("balance-group", "value"),
     )
-    def balance_slider(group, reset_clicks):
+    def balance_slider(group):
         builds = constants.patches_for_group(group)
         last = len(builds) - 1
-        return last, [0, last], {0: builds[0], last: builds[last]}
-
-    @app.callback(
-        Output("balance-patch", "options"), Output("balance-patch", "value"),
-        Input("balance-pool", "value"), Input("balance-group", "value"),
-        State("balance-patch", "value"),
-    )
-    def patch_choices(pool, group, selected):
-        builds = constants.patches_for_group(group)
-        notes = _notes_for_window(balance_notes, builds, set(pool_cards(pool)))
-        previous = selected
-        if selected not in notes:
-            comparable = [key for key, note in notes.items() if surrounding_builds(builds, note["date"])]
-            selected = comparable[-1] if comparable else next(iter(notes), None)
-        options = [{"label": note_title(note), "value": key} for key, note in reversed(notes.items())]
-        return options, selected if selected != previous else no_update
+        return last, [0, last], patch_slider_marks(builds)
 
     @app.callback(
         Output("balance-title", "children"), Output("balance-context", "children"),
@@ -152,10 +137,10 @@ def register_balance_callbacks(app, provider, card_data, patch_notes):
         Output("balance-evidence-title", "children"), Output("balance-ranking-title", "children"),
         Output("balance-count-definition", "children"),
         Input("balance-range", "value"), Input("balance-card", "value"), Input("balance-pool", "value"),
-        Input("balance-group", "value"), Input("balance-patch", "value"), Input("balance-ascension", "value"),
+        Input("balance-group", "value"), Input("balance-ascension", "value"),
         Input("balance-floor", "value"), Input("balance-metric", "value"), Input("balance-upgrade", "value"),
     )
-    def update_balance(window, card, pool, group, patch, ascension, floor, metric, upgrade):
+    def update_balance(window, card, pool, group, ascension, floor, metric, upgrade):
         builds = visible_builds(constants.patches_for_group(group), window)
         tables = selected_tables(provider, pool, group, ascension, floor)
         form = card + ("+1" if upgrade else "")
@@ -169,38 +154,57 @@ def register_balance_callbacks(app, provider, card_data, patch_notes):
         if len(builds) == 1:
             version_range = f"{builds[0]} · 1 version"
         evidence_title = f"{card_label(form)} · before / after"
-        ranking_title = "Cards named in patch · " + METRICS[metric].lower()
+        ranking_title = "Cards named in selected range · " + METRICS[metric].lower()
         definition = ("Counts: picks / offers." if metric == "pickrate"
                       else "Counts: picks in winning runs / all picks. Counts card choices, not distinct runs.")
-        names = set(pool_cards(pool))
-        note = _notes_for_window(balance_notes, constants.patches_for_group(group), names).get(patch)
-        if note is None:
-            message = "Choose a patch to compare the recorded game versions around it."
-            return (title, context, version_range, figure, message, html.P("No patch selected."),
-                    html.P("Choose a patch above."), empty_chart("Choose a patch to see card changes."),
-                    {"height": "220px"}, "", evidence_title, ranking_title, definition)
+        notes = _notes_for_range(balance_notes, builds)
+        details = patch_details(notes, card)
+        if len(builds) < 2:
+            message = "Select a range spanning at least two recorded versions."
+            return (title, context, version_range, figure, message,
+                    html.P("No before/after comparison in this range."), details,
+                    empty_chart(message), {"height": "220px"}, "", evidence_title,
+                    ranking_title, definition)
 
-        pair = surrounding_builds(builds, note["date"])
-        details = patch_detail(note, balance_notes, patch, card, pair)
-        if pair is None:
-            message = "No recorded game version on both sides of this patch. Widen the range or choose another patch."
-            return (title, context, version_range, figure, message, html.P("No before/after pair in this range."),
-                    details, empty_chart("Widen the range to include versions<br>before and after the patch."),
-                    {"height": "220px"}, "", evidence_title, ranking_title, definition)
+        pair = (builds[0], builds[-1])
+        update_builds = set()
+        for note in notes.values():
+            if card not in note["cards"]:
+                continue
+            update_build = next(
+                (build for build in builds if build_date(build) >= note["date"]),
+                None,
+            )
+            if update_build:
+                update_builds.add(update_build)
+        if update_builds:
+            mark_builds(
+                figure,
+                builds,
+                [build for build in builds if build in update_builds],
+            )
 
-        mark_builds(figure, builds, pair)
         gap = (build_date(pair[1]) - build_date(pair[0])).days
         status = [html.Strong(f"Before {pair[0]} → After {pair[1]} · {gap} days apart")]
-        if any(build_date(build) == note["date"] for build in builds):
-            status.append(html.Span("Same-day versions skipped because their order relative to the note is unknown."))
+        patch_update_count = "patch update" if len(notes) == 1 else "patch updates"
+        status.append(html.Span(f"{len(notes)} {patch_update_count} in the selected range."))
         if group == "all":
             tracks = ["main" if build in constants.main_versions else "beta" if build in constants.beta_versions
                       else "unclassified" for build in pair]
             status.append(html.Span(f"Release groups: {tracks[0]} → {tracks[1]}."))
-        named_cards = sorted(name + ("+1" if upgrade else "") for name in note["cards"] if name in names)
+        names = set(pool_cards(pool))
+        named_cards = sorted(
+            name + ("+1" if upgrade else "")
+            for name in {
+                card_name
+                for note in notes.values()
+                for card_name in note["cards"]
+            }
+            if name in names
+        )
         ranking, shown = rank_cards(tables, named_cards, pair, metric, form)
         sort_label = "Largest absolute change in either Ascension first." if len(tables) == 2 else "Largest absolute change first."
-        caption = f"{shown} of {len(named_cards)} named cards have a comparison. "
+        caption = f"{shown} of {len(named_cards)} cards named in updates have a comparison. "
         if shown:
             caption += sort_label + " Select a dot to inspect a card. — means unavailable, not zero."
         if shown < len(named_cards):

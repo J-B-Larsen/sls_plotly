@@ -371,13 +371,14 @@ def build_card_explorer_tab(card_data, context):
 
 
 def patch_slider_marks(patches):
-    """Format version strings as the patch slider's vertical tick labels."""
+    """Format version labels below the range slider."""
     style = {
         "transform": "rotate(90deg)",
         "fontSize": "10px",
         "transformOrigin": "top left",
         "whiteSpace": "nowrap",
-        "marginTop": "10px",
+        "top": "16px",
+        "marginLeft": "8px",
     }
     return {
         index: {"label": version, "style": style}
@@ -412,8 +413,6 @@ def build_balance_tab(card_data, has_patch_context=True):
         html.Div([
             _balance_control("Card pool", dcc.Dropdown(id="balance-pool", value="THE_SILENT", clearable=False,
                 options=[{"label": label, "value": pool} for pool, label in pools.items()])),
-            _balance_control("Patch to investigate", dcc.Dropdown(id="balance-patch", clearable=False,
-                placeholder="Choose a patch")),
             _balance_control("Release group", dcc.Dropdown(id="balance-group", value="main", clearable=False,
                 options=[{"label": label, "value": group} for group, label in BUILD_GROUPS.items()])),
             _balance_control("Floors", dcc.Dropdown(id="balance-floor", value="all", clearable=False,
@@ -421,6 +420,12 @@ def build_balance_tab(card_data, has_patch_context=True):
                 options=[{"label": "All floor groups", "value": "all"}] + [
                     {"label": "Floors " + label, "value": index} for index, label in enumerate(FLOOR_LABELS)])),
         ], className="balance-filters"),
+        html.Div([
+            html.Label("Patch to investigate", htmlFor="balance-range"),
+            dcc.RangeSlider(id="balance-range", min=0, max=last_patch, step=1, value=[0, last_patch],
+                            marks={}, allowCross=False, allow_direct_input=False),
+            html.Span(id="balance-window"),
+        ], className="balance-range-filter"),
         html.Div([
             _balance_radio("Difficulty (Ascension)", "balance-ascension", ascensions,
                            "compare" if has_patch_context else "all"),
@@ -449,12 +454,6 @@ def build_balance_tab(card_data, has_patch_context=True):
         ], className="balance-history-heading"),
         dcc.Graph(id="balance-figure", responsive=True,
                   config={"displayModeBar": False, "scrollZoom": False, "doubleClick": False}),
-        html.Div([
-            html.Label(id="balance-window", htmlFor="balance-range"),
-            html.Button("Show all versions", id="balance-reset-range", n_clicks=0),
-        ], className="balance-range-heading"),
-        dcc.RangeSlider(id="balance-range", min=0, max=last_patch, step=1, value=[0, last_patch],
-                        marks={}, allowCross=False, allow_direct_input=False),
         html.P("Release order, not elapsed time. Gaps = no data.",
                className="balance-muted balance-axis-note"),
     ], className="balance-panel balance-history-panel")
@@ -465,9 +464,30 @@ def build_balance_tab(card_data, has_patch_context=True):
         html.P(id="balance-count-definition", className="balance-muted"),
     ], className="balance-panel balance-evidence")
     notes = html.Section([
-        html.H2("Selected card’s patch notes"),
+        html.H2("Selected card’s updates in range"),
         html.Div(id="balance-patch-detail", className="balance-patch-detail"),
     ], className="balance-panel balance-note-panel")
+    vector = html.Section([
+        html.H2("Patch changes across selected range"),
+        html.P(
+            "Uses the shared filters and the selected version-range endpoints.",
+            className="balance-muted",
+        ),
+        html.Div(id="vector-status", className="vector-status", **{"aria-live": "polite"}),
+        html.Div(
+            dcc.Graph(
+                id="patch-vector",
+                responsive=True,
+                config={"displayModeBar": True, "scrollZoom": False},
+            ),
+            className="vector-graph-card",
+        ),
+        html.P(
+            "Each vector shows: horizontal = change in pick rate, "
+            "vertical = change in win rate among picks.",
+            className="vector-footnote",
+        ),
+    ], className="balance-panel balance-vector-panel")
 
     return dcc.Tab(label="Balance over time", value="Balance over time", className="row", children=html.Div([
         controls,
@@ -481,6 +501,7 @@ def build_balance_tab(card_data, has_patch_context=True):
             html.Div([ranking, evidence], className="balance-overview"),
             html.Div([history, notes], className="balance-detail"),
         ], className="balance-workspace"),
+        vector,
         html.P("Observed differences do not establish that a patch caused a change.", className="balance-footnote"),
     ], className="balance-dashboard"))
 
@@ -517,7 +538,7 @@ def create_layout(card_data, context, has_patch_context=True):
                 [
                     build_heatmap_tab(context),
                     build_card_explorer_tab(card_data, context),
-                    build_balance_tab(card_data),
+                    build_balance_tab(card_data, has_patch_context),
                 ]
             ),
         ],
