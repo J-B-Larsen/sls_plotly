@@ -64,20 +64,43 @@ class BalanceViewsTest(unittest.TestCase):
             VERSIONS[0],
             VERSIONS[1],
             0,
+            "A",
         )
         changes = {
-            trace.name: (trace.x[0], trace.y[0])
+            trace.xaxis: (trace.x[0], trace.y[0])
             for trace in figure.data
+            if trace.type == "scatter"
+            and isinstance(trace.name, str)
+            and trace.name.startswith("Ascension ")
+            and len(trace.x) > 0
         }
-        self.assertEqual(changes["Ascension 0"], (-20.0, -25.0))
-        self.assertEqual(changes["Ascension 20"], (30.0, 15.0))
+        self.assertEqual(changes["x"], (-20.0, -25.0))
+        self.assertEqual(changes["x2"], (30.0, 15.0))
+        self.assertEqual(figure.layout.xaxis.range, figure.layout.xaxis2.range)
+        self.assertEqual(figure.layout.yaxis.range, figure.layout.yaxis2.range)
+        self.assertEqual(figure.layout.height, 1300)
+        self.assertGreater(
+            figure.layout.yaxis.domain[0],
+            figure.layout.yaxis2.domain[0],
+        )
+        self.assertEqual(figure.layout.yaxis.scaleanchor, "x")
+        self.assertEqual(figure.layout.yaxis2.scaleanchor, "x2")
+        self.assertEqual(
+            [trace.name for trace in figure.data if trace.showlegend],
+            ["Ascension 0", "Ascension 20"],
+        )
+        self.assertLess(figure.layout.legend.y, 0)
+        self.assertEqual(
+            sum(trace.marker.symbol == "star" for trace in figure.data if trace.type == "scatter"),
+            2,
+        )
 
-    def test_patch_vector_shows_distribution_and_keeps_ten_longest(self):
-        names = [chr(ord("A") + index) for index in range(12)]
+    def test_patch_vector_shows_each_distribution_and_keeps_ten_per_ascension(self):
+        names = [f"Card {index}" for index in range(24)]
         tables = {}
-        for level, start in ((0, 0), (20, 6)):
+        for level, start in ((0, 0), (20, 12)):
             records = []
-            for index, name in enumerate(names[start:start + 6], start=start + 1):
+            for index, name in enumerate(names[start:start + 12], start=start + 1):
                 records.extend([
                     {"card": name, "patch": VERSIONS[0], "pickrate": 0, "winrate": 0},
                     {"card": name, "patch": VERSIONS[1], "pickrate": index, "winrate": 0},
@@ -96,17 +119,46 @@ class BalanceViewsTest(unittest.TestCase):
             trace for trace in figure.data
             if trace.type == "histogram2dcontour"
         )
+        densities = [
+            trace for trace in figure.data
+            if trace.type == "histogram2dcontour"
+        ]
         individual_traces = [
             trace for trace in figure.data
-            if trace.name.startswith("Ascension ")
+            if trace.type == "scatter"
+            and isinstance(trace.name, str)
+            and trace.name.startswith("Ascension ")
+            and len(trace.x) > 0
         ]
-        self.assertEqual(len(density.x), 12)
-        self.assertEqual(sum(len(trace.x) for trace in individual_traces), 10)
-        self.assertEqual(len(figure.layout.shapes), 2)
+        self.assertEqual(sum(len(trace.x) for trace in densities), 24)
+        self.assertEqual(density.xaxis, "x")
+        self.assertEqual(sum(len(trace.x) for trace in individual_traces), 20)
+        self.assertTrue(all(len(trace.x) == 10 for trace in individual_traces))
+        self.assertEqual(len(figure.layout.shapes), 4)
         self.assertTrue(all(shape.layer == "above" for shape in figure.layout.shapes))
+        self.assertEqual(figure.layout.xaxis.range, figure.layout.xaxis2.range)
+
+    def test_patch_vector_shows_one_plot_for_one_selected_ascension(self):
+        figure = patch_vector_figure(
+            {20: self.tables[20]},
+            ["A"],
+            VERSIONS[0],
+            VERSIONS[1],
+            0,
+            "A",
+        )
+
+        self.assertNotIn("xaxis2", figure.layout.to_plotly_json())
+        self.assertEqual(figure.layout.yaxis.scaleanchor, "x")
+        self.assertEqual(figure.layout.height, 650)
+        ascension_trace = next(
+            trace for trace in figure.data
+            if trace.name == "Ascension 20"
+        )
+        self.assertEqual(ascension_trace.xaxis, "x")
         self.assertEqual(
-            {(shape.x0, shape.y0, shape.x1, shape.y1) for shape in figure.layout.shapes},
-            {(0, 0, 0, 1), (0, 0, 1, 0)},
+            sum(trace.marker.symbol == "star" for trace in figure.data if trace.type == "scatter"),
+            1,
         )
 
     def test_patch_vector_is_part_of_balance_tab(self):
@@ -159,8 +211,12 @@ class BalanceViewsTest(unittest.TestCase):
         class Provider:
             has_patch_context = True
 
+            def __init__(self):
+                self.calls = []
+
             def get_comparison_per_patch(self, *args):
                 self.args = args
+                self.calls.append(args)
                 return counts([
                     ["A", VERSIONS[0], 100, 40, 20],
                     ["A", VERSIONS[1], 100, 60, 30],
@@ -182,14 +238,11 @@ class BalanceViewsTest(unittest.TestCase):
             "balance-ascension",
             "balance-floor",
             "balance-upgrade",
+            "balance-card",
         ])
 
-        with patch(
-            "sls_plotly.patch_vector_callbacks.constants.patches_for_group",
-            return_value=VERSIONS,
-        ):
-            client = app.server.test_client()
-            response = client.post("/_dash-update-component", json={
+        def request_vector(ascension):
+            return client.post("/_dash-update-component", json={
                 "output": next(
                     key for key, value in app.callback_map.items()
                     if any(out.component_id == "patch-vector" for out in value["output"])
@@ -200,20 +253,46 @@ class BalanceViewsTest(unittest.TestCase):
                     {"id": "balance-pool", "property": "value", "value": "THE_SILENT"},
                     {"id": "balance-group", "property": "value", "value": "main"},
                     {"id": "balance-range", "property": "value", "value": [0, 2]},
-                    {"id": "balance-ascension", "property": "value", "value": 0},
+                    {"id": "balance-ascension", "property": "value", "value": ascension},
                     {"id": "balance-floor", "property": "value", "value": "all"},
                     {"id": "balance-upgrade", "property": "value", "value": 0},
+                    {"id": "balance-card", "property": "value", "value": "A"},
                 ],
                 "state": [],
                 "changedPropIds": ["balance-range.value"],
             })
+        with patch(
+            "sls_plotly.patch_vector_callbacks.constants.patches_for_group",
+            return_value=VERSIONS,
+        ):
+            client = app.server.test_client()
+            response = request_vector(0)
+            compare_response = request_vector("compare")
+
         self.assertEqual(response.status_code, 200, response.data)
-        figure = response.get_json()["response"]["patch-vector"]["figure"]
+        single_graph = response.get_json()["response"]["patch-vector"]["children"]
+        figure = single_graph["props"]["figure"]
         self.assertEqual(
             figure["layout"]["title"]["text"],
             f"{VERSIONS[0]} <b>→</b> {VERSIONS[2]}",
         )
-        self.assertEqual(provider.args, ("THE_SILENT", "main", 0, None))
+        self.assertEqual(single_graph["props"]["style"]["height"], "650px")
+        self.assertEqual(provider.calls[0], ("THE_SILENT", "main", 0, None))
+
+        self.assertEqual(compare_response.status_code, 200, compare_response.data)
+        compare_graphs = compare_response.get_json()["response"]["patch-vector"]["children"]
+        self.assertEqual(len(compare_graphs), 2)
+        compare_figures = [graph["props"]["figure"] for graph in compare_graphs]
+        self.assertTrue(all(figure["layout"]["height"] == 650 for figure in compare_figures))
+        self.assertTrue(all(graph["props"]["style"]["height"] == "650px" for graph in compare_graphs))
+        self.assertEqual(
+            compare_figures[0]["layout"]["xaxis"]["range"],
+            compare_figures[1]["layout"]["xaxis"]["range"],
+        )
+        self.assertEqual(provider.calls[-2:], [
+            ("THE_SILENT", "main", 0, None),
+            ("THE_SILENT", "main", 20, None),
+        ])
 
     def test_ranking_uses_largest_absolute_change_in_either_level(self):
         figure, _ = rank_cards(self.tables, ["B", "A"], VERSIONS[:2], "pickrate", "A")

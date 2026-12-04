@@ -479,8 +479,8 @@ body {
 .balance-footnote { margin: 8px 0 0; color: #485864; font-size: 0.75rem; }
 
 .vector-status { color: #485864; font-size: 0.78rem; }
+.vector-graph-stack { display: flex; flex-direction: column; }
 .vector-graph-card {
-    aspect-ratio: 1 / 1;
     min-height: 0;
     width: 100%;
     border: 1px solid #dce3e6;

@@ -53,7 +53,7 @@ def create_app(provider):
         rarity_order,
     )
     register_card_explorer_callbacks(app, provider, card_data)
-    register_balance_callbacks(app, provider, card_data, patch_notes)
+    register_balance_callbacks(app, provider,card_data, patch_notes)
     register_patch_vector_callbacks(app, provider)
     return app
 

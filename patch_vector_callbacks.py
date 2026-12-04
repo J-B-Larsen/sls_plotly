@@ -4,10 +4,20 @@ from html import escape
 
 import pandas as pd
 import plotly.graph_objects as go
-from dash import Input, Output
+from dash import Input, Output, dcc
+from plotly.subplots import make_subplots
 
 from sls_plotly import constants
 from sls_plotly.balance_patches import BUILD_GROUPS, empty_chart
+
+
+def _patch_vector_graph(figure):
+    return dcc.Graph(
+        figure=figure,
+        responsive=True,
+        config={"displayModeBar": True, "scrollZoom": False},
+        style={"height": "650px"},
+    )
 
 
 def _normalize_level(level):
@@ -30,18 +40,12 @@ def _normalize_level(level):
     return str(level)
 
 
-def _level_matches(value, level):
-    """Compare a row level with a table key, including None and NaN variants."""
-    normalized_value = _normalize_level(value)
-    normalized_level = _normalize_level(level)
-    return normalized_value == normalized_level
-
-
-def patch_vector_figure(tables, card_names, from_patch, to_patch, upgrade,card):
+def patch_vector_figure(tables, card_names, from_patch, to_patch, upgrade, card=None, pool=None):
     """Create a scatter/quiver-style graph of patch-to-patch card changes."""
     suffix = "+1" if upgrade else ""
     names = [name + suffix for name in card_names]
 
+    
     rows = []
     for level, data in tables.items():
         by_card = data[data["card"].isin(names)].set_index(["card", "patch"])
@@ -66,48 +70,45 @@ def patch_vector_figure(tables, card_names, from_patch, to_patch, upgrade,card):
         return empty_chart("No comparable cards in this patch pair.")
 
     changes = pd.DataFrame(rows)
+
+    
     changes["vector_length"] = (
         changes["pick_change"] ** 2 + changes["win_change"] ** 2
     ) ** 0.5
-    largest = changes.nlargest(10, "vector_length")
+
+    levels = list(dict.fromkeys(_normalize_level(level) for level in tables))
+    compare_levels = 0 in levels and 20 in levels
+    plot_levels = [0, 20] if compare_levels else levels
     limit = max(
         1,
         *(abs(float(value)) for value in (
-            largest["pick_change"].to_numpy().tolist()
-            + largest["win_change"].to_numpy().tolist()
+            changes["pick_change"].to_numpy().tolist()
+            + changes["win_change"].to_numpy().tolist()
         )),
     ) * 1.15
 
-    figure = go.Figure()
-    levels = list(tables)
-    colors = {0: "#12655c", 20: "#854324", "pooled": "#4477AA"}
-
-    figure.add_trace(go.Histogram2dContour(
-        x=changes["pick_change"],
-        y=changes["win_change"],
-        xbins=dict(start=-limit, end=limit, size=2 * limit / 12),
-        ybins=dict(start=-limit, end=limit, size=2 * limit / 12),
-        ncontours=5,
-        contours=dict(coloring="fill", showlines=False),
-        colorscale="Blues",
-        colorbar=dict(title="Card density"),
-        name="Overall change distribution",
-        showlegend=False,
-        hovertemplate=(
-            "Pick-rate change: %{x:+.2f} pp"
-            "<br>Win-rate change: %{y:+.2f} pp"
-            "<br>Cards: %{z}<extra></extra>"
+    figure = make_subplots(
+        rows=len(plot_levels),
+        cols=1,
+        subplot_titles=(
+            ["Ascension 0", "Ascension 20"] if compare_levels else None
         ),
-    ))
+        shared_xaxes=compare_levels,
+        vertical_spacing=0.12 if compare_levels else 0,
+    )
+    colors = {0: "#000000", 20: "#000000","star": "#FFD700", "pooled": "#4477AA"}
+    colorscale = constants.colors_dict[pool] if pool in constants.colors_dict else "#4477AA"
+    
+    
 
-    for level in levels:
-        normalized_level = _normalize_level(level)
-        level_rows = changes[
-            changes["level"].apply(lambda value: _level_matches(value, normalized_level))
-        ]
-        level_rows = level_rows[level_rows.index.isin(largest.index)]
+
+
+    for panel_row, normalized_level in enumerate(plot_levels, start=1):
+        level_rows = changes[changes["level"] == normalized_level]
         if level_rows.empty:
             continue
+        largest = level_rows.nlargest(10, "vector_length")
+        plotted_rows = level_rows.loc[largest.index]
         label = (
             "Ascension 0"
             if normalized_level == 0
@@ -115,13 +116,32 @@ def patch_vector_figure(tables, card_names, from_patch, to_patch, upgrade,card):
             if normalized_level == 20
             else "Ascensions 0 + 20 pooled"
         )
-        customdata = level_rows[["card"]].to_numpy()
-        figure.add_trace(go.Scatter(
+        figure.add_trace(go.Histogram2dContour(
             x=level_rows["pick_change"],
             y=level_rows["win_change"],
+            xbins=dict(start=-limit, end=limit, size=2 * limit / 12),
+            ybins=dict(start=-limit, end=limit, size=2 * limit / 12),
+            ncontours=10,
+            contours=dict(coloring="fill", showlines=False),
+            colorscale=colorscale,
+            showscale=panel_row == 1,
+            colorbar=dict(title="Card density"),
+            name=f"{label} change distribution",
+            showlegend=False,
+            hovertemplate=(
+                "Pick-rate change: %{x:+.2f} pp"
+                "<br>Win-rate change: %{y:+.2f} pp"
+                "<br>Cards: %{z}<extra></extra>"
+            ),
+        ), row=panel_row, col=1)
+
+        customdata = plotted_rows[["card"]].to_numpy()
+        figure.add_trace(go.Scatter(
+            x=plotted_rows["pick_change"],
+            y=plotted_rows["win_change"],
             mode="markers",
             name=label,
-            text=[escape(card) for card in level_rows["card"]],
+            text=[escape(name) for name in plotted_rows["card"]],
             customdata=customdata,
             marker=dict(
                 color=colors.get(normalized_level, "#4477AA"),
@@ -134,18 +154,22 @@ def patch_vector_figure(tables, card_names, from_patch, to_patch, upgrade,card):
                 "<br>Win-rate change: %{y:+.2f} pp"
                 "<extra>" + escape(label) + "</extra>"
             ),
-        ))
+            showlegend=not compare_levels or panel_row == 1,
+        ), row=panel_row, col=1)
 
-        for row in level_rows.itertuples(index=False):
+        for row in plotted_rows.itertuples(index=False):
+            axis_suffix = "" if panel_row == 1 else str(panel_row)
+            axis_ref = f"x{axis_suffix}"
+            value_axis_ref = f"y{axis_suffix}"
             figure.add_annotation(
                 x=row.pick_change,
                 y=row.win_change,
                 ax=0,
                 ay=0,
-                xref="x",
-                yref="y",
-                axref="x",
-                ayref="y",
+                xref=axis_ref,
+                yref=value_axis_ref,
+                axref=axis_ref,
+                ayref=value_axis_ref,
                 showarrow=True,
                 arrowhead=2,
                 arrowsize=0.75,
@@ -154,10 +178,45 @@ def patch_vector_figure(tables, card_names, from_patch, to_patch, upgrade,card):
                 arrowcolor=colors.get(normalized_level, "#4477AA"),
             )
 
+        selected_rows = level_rows[level_rows["card"] == card]
+        if not selected_rows.empty:
+            card_row = selected_rows.iloc[0]
+            figure.add_trace(go.Scatter(
+                x=[card_row["pick_change"]],
+                y=[card_row["win_change"]],
+                mode="markers+text",
+                marker=dict(
+                    color=colors["star"],
+                    line=dict(width=2, color="DarkSlateGrey"),
+                    size=20,
+                    symbol="star",
+                ),
+                text=[card_row["card"]],
+                textposition="top right",
+                showlegend=False,
+                hovertemplate=(
+                    "<b>%{text}</b><br>"
+                    "Pick-rate change: %{x:+.2f} pp"
+                    "<br>Win-rate change: %{y:+.2f} pp"
+                    "<extra>" + escape(label) + "</extra>"
+                ),
+            ), row=panel_row, col=1)
+
+    if compare_levels:
+        figure.add_trace(go.Scatter(
+            x=[],
+            y=[],
+            mode="markers",
+            name="Ascension 20",
+            marker=dict(color=colors[20], size=11),
+            showlegend=True,
+            hoverinfo="skip",
+        ), row=2, col=1)
+
     figure.update_layout(
         template="plotly_white",
-        height=650,
-        margin=dict(l=70, r=40, t=55, b=65),
+        height=1300 if compare_levels else 650,
+        margin=dict(l=70, r=40, t=70 if compare_levels else 55, b=100),
         title=dict(
             text=f"{from_patch} <b>→</b> {to_patch}",
             x=0.02,
@@ -165,58 +224,46 @@ def patch_vector_figure(tables, card_names, from_patch, to_patch, upgrade,card):
         ),
         legend=dict(
             orientation="h",
-            y=1.02,
-            yanchor="bottom",
+            x=0.5,
+            xanchor="center",
+            y=-0.12,
+            yanchor="top",
         ),
-        shapes=[
-            dict(
-                type="line",
-                xref="x",
-                yref="paper",
-                x0=0,
-                x1=0,
-                y0=0,
-                y1=1,
-                layer="above",
-                line=dict(color="#697782", width=1.5),
-            ),
-            dict(
-                type="line",
-                xref="paper",
-                yref="y",
-                x0=0,
-                x1=1,
-                y0=0,
-                y1=0,
-                layer="above",
-                line=dict(color="#697782", width=1.5),
-            ),
-        ],
     )
-    figure.update_xaxes(
-        title="Change in pick rate (percentage points)",
-        range=[-limit, limit],
-        zeroline=False,
-        gridcolor="#dfe5e8",
-    )
-    figure.update_yaxes(
-        title="Change in win rate among picks (percentage points)",
-        range=[-limit, limit],
-        zeroline=False,
-        gridcolor="#dfe5e8",
-    )
-
-    if card in largest["card"].values:
-        card_row = largest[largest["card"] == card].iloc[0]
-        figure.add_trace(go.Scatter(
-            x=[card_row["pick_change"]],
-            y=[card_row["win_change"]],
-            mode="markers+text",
-            marker=dict(color=colors.get(normalized_level, "#4477AA"),line=dict(width=2,
-                                        color='DarkSlateGrey'), size=20, symbol="star"),
-            text=[card_row["card"]],
-            textposition="top right",
-        ))
+    for panel_row in range(1, len(plot_levels) + 1):
+        axis_suffix = "" if panel_row == 1 else str(panel_row)
+        figure.update_xaxes(
+            title="Change in pick rate ",
+            zeroline=False,
+            gridcolor="#dfe5e8",
+            constrain="domain",
+            row=panel_row,
+            col=1,
+        )
+        figure.update_yaxes(
+            title="Change in win rate among picks",
+ 
+            zeroline=False,
+            gridcolor="#dfe5e8",
+            scaleanchor=f"x{axis_suffix}",
+            scaleratio=1,
+            row=panel_row,
+            col=1,
+        )
+        figure.add_vline(
+            x=0,
+            line=dict(color="#697782", width=1.5),
+            layer="above",
+            row=panel_row,
+            col=1,
+        )
+        figure.add_hline(
+            y=0,
+            line=dict(color="#697782", width=1.5),
+            layer="above",
+            row=panel_row,
+            col=1,
+        )
 
     return figure
 
@@ -225,7 +272,7 @@ def register_patch_vector_callbacks(app, provider):
     """Register the patch vector against the balance tab's shared controls."""
 
     @app.callback(
-        Output("patch-vector", "figure"),
+        Output("patch-vector", "children"),
         Output("vector-status", "children"),
         Input("balance-pool", "value"),
         Input("balance-group", "value"),
@@ -239,7 +286,7 @@ def register_patch_vector_callbacks(app, provider):
         builds = constants.patches_for_group(group)
         if not version_range or len(version_range) < 2:
             figure = empty_chart("Select a range spanning two versions.")
-            return figure, "Select a version range to compare."
+            return _patch_vector_graph(figure), "Select a version range to compare."
         start, end = sorted(
             max(0, min(int(index), len(builds) - 1))
             for index in version_range[:2]
@@ -247,7 +294,7 @@ def register_patch_vector_callbacks(app, provider):
         from_patch, to_patch = builds[start], builds[end]
         if from_patch == to_patch:
             figure = empty_chart("Choose two different patches.")
-            return figure, "Select a version range spanning two different patches."
+            return _patch_vector_graph(figure), "Select a version range spanning two different patches."
 
         floor_filter = None if floor == "all" else floor
         if ascension == "compare":
@@ -259,7 +306,7 @@ def register_patch_vector_callbacks(app, provider):
         if not provider.has_patch_context:
             levels = ("pooled",)
             floor_filter = None
-
+  
         tables = {}
         card_names = set()
         for level in levels:
@@ -272,14 +319,45 @@ def register_patch_vector_callbacks(app, provider):
             tables[level] = data
             card_names.update(data["card"].str.removesuffix("+1").unique())
 
-        figure = patch_vector_figure(
-            tables,
-            sorted(card_names),
-            from_patch,
-            to_patch,
-            upgrade,
-            card
-        )
+  
+        
+        if ascension == "compare" and provider.has_patch_context:
+            figures = [
+                patch_vector_figure(
+                    {level: tables[level]},
+                    sorted(card_names),
+                    from_patch,
+                    to_patch,
+                    upgrade,
+                    card,
+                    pool 
+                )
+                for level in levels
+            ]
+            limits = [
+                abs(float(value))
+                for figure in figures
+                for axis in (figure.layout.xaxis, figure.layout.yaxis)
+                if axis is not None and axis.range is not None
+                for value in axis.range
+            ]
+            if limits:
+                shared_limit = max(limits)
+                for figure in figures:
+                    figure.update_xaxes(range=[-shared_limit, shared_limit])
+                    figure.update_yaxes(range=[-shared_limit, shared_limit])
+            graphs = [_patch_vector_graph(figure) for figure in figures]
+        else:
+            figure = patch_vector_figure(
+                tables,
+                sorted(card_names),
+                from_patch,
+                to_patch,
+                upgrade,
+                card,
+                pool
+            )
+            graphs = _patch_vector_graph(figure)
         ascension_label = (
             "Ascensions 0 and 20 pooled"
             if ascension == "all"
@@ -291,4 +369,4 @@ def register_patch_vector_callbacks(app, provider):
         
         floor_label = "all floors" if floor == "all" else f"floors {floor}"
         status = f"{BUILD_GROUPS[group]} · {ascension_label} · {floor_label} · {from_patch} → {to_patch}"
-        return figure, status
+        return graphs, status

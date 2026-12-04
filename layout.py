@@ -429,21 +429,13 @@ def build_balance_tab(card_data, has_patch_context=True):
         html.Div([
             _balance_radio("Difficulty (Ascension)", "balance-ascension", ascensions,
                            "compare" if has_patch_context else "all"),
-            _balance_radio("Measure for both charts", "balance-metric", [
+            _balance_radio("Pick rate or Win rate", "balance-metric", [
                 {"label": "Pick rate", "value": "pickrate"},
                 {"label": "Win rate among picks", "value": "winrate"}], "pickrate"),
             _balance_radio("Card form", "balance-upgrade", [
                 {"label": "Original", "value": 0}, {"label": "Upgraded", "value": 1}], 0),
         ], className="balance-shared-choices"),
     ], className="balance-toolbar", **{"aria-label": "Shared analysis filters"})
-
-    ranking = html.Section([
-        html.H2(id="balance-ranking-title"),
-        html.P(id="balance-rank-caption", className="balance-muted"),
-        html.Div(dcc.Graph(id="balance-ranking", responsive=True,
-                          config={"displayModeBar": False, "scrollZoom": False, "doubleClick": False}),
-                 className="balance-ranking-scroll"),
-    ], className="balance-panel balance-ranking-panel", **{"aria-label": "Card changes around the selected patch"})
 
     history = html.Section([
         html.Div([
@@ -458,11 +450,7 @@ def build_balance_tab(card_data, has_patch_context=True):
                className="balance-muted balance-axis-note"),
     ], className="balance-panel balance-history-panel")
 
-    evidence = html.Section([
-        html.H2(id="balance-evidence-title"),
-        html.Div(id="balance-comparison", className="balance-table"),
-        html.P(id="balance-count-definition", className="balance-muted"),
-    ], className="balance-panel balance-evidence")
+
     notes = html.Section([
         html.H2("Selected card’s updates in range"),
         html.Div(id="balance-patch-detail", className="balance-patch-detail"),
@@ -475,11 +463,7 @@ def build_balance_tab(card_data, has_patch_context=True):
         ),
         html.Div(id="vector-status", className="vector-status", **{"aria-live": "polite"}),
         html.Div(
-            dcc.Graph(
-                id="patch-vector",
-                responsive=True,
-                config={"displayModeBar": True, "scrollZoom": False},
-            ),
+            html.Div(id="patch-vector", className="vector-graph-stack"),
             className="vector-graph-card",
         ),
         html.P(
@@ -493,39 +477,14 @@ def build_balance_tab(card_data, has_patch_context=True):
         controls,
         html.Div([
             html.Span(id="balance-context"),
-            html.Span("Data coverage: Ascension 0 and 20 only." if has_patch_context
-                      else "This data copy has pooled difficulty and floor counts only."),
         ], className="balance-context-bar"),
         html.Div(id="balance-comparison-status", className="balance-comparison-status", **{"aria-live": "polite"}),
         html.Div([
-            html.Div([ranking, evidence], className="balance-overview"),
+            html.Div([vector], className="balance-detail"),
             html.Div([history, notes], className="balance-detail"),
         ], className="balance-workspace"),
-        vector,
-        html.P("Observed differences do not establish that a patch caused a change.", className="balance-footnote"),
+
     ], className="balance-dashboard"))
-
-
-
-def build_character_balance_tab():
-    """Build the existing character-balance placeholder tab."""
-    return dcc.Tab(
-        label="Character balance ",
-        value="Character balance ",
-        className="row",
-        children=[
-            html.Div(
-                className="top-row-graphs",
-                children=[
-                    html.Div(
-                        className="chart-card table-graph-container",
-                        children=[dcc.Graph(id="character")],
-                    )
-                ],
-            )
-        ],
-    )
-
 
 def create_layout(card_data, context, has_patch_context=True):
     """Create the application layout."""

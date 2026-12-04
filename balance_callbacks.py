@@ -1,6 +1,7 @@
 """Linked views for investigating card changes around patches."""
 
 from dash import Input, Output, State, ctx, html, no_update
+from flask import app
 import pandas as pd
 
 from sls_plotly import constants
@@ -98,8 +99,9 @@ def patch_details(notes, name):
     ])
 
 
-def register_balance_callbacks(app, provider, card_data, patch_notes):
+def register_balance_callbacks(app, provider,card_data, patch_notes):
     balance_notes = index_notes(patch_notes)
+    
     pool_card_cache = {}
 
     def pool_cards(pool):
@@ -111,13 +113,14 @@ def register_balance_callbacks(app, provider, card_data, patch_notes):
 
     @app.callback(
         Output("balance-card", "options"), Output("balance-card", "value"),
-        Input("balance-pool", "value"), Input("balance-ranking", "clickData"),
-        State("balance-card", "value"),
+        Input("balance-pool", "value"), 
     )
-    def balance_cards(pool, clicked, selected):
+    def balance_cards(pool):
         cards = pool_cards(pool)
-        chosen = select_card(cards, set(), selected, clicked, ctx.triggered_id)
-        return [{"label": name, "value": name} for name in cards], chosen if chosen != selected else no_update
+        options = [{"label": name, "value": name} for name in cards]
+        first_card = sorted(cards)[0] if cards else None
+        return options, first_card
+
 
     @app.callback(
         Output("balance-range", "max"), Output("balance-range", "value"), Output("balance-range", "marks"),
@@ -131,11 +134,8 @@ def register_balance_callbacks(app, provider, card_data, patch_notes):
     @app.callback(
         Output("balance-title", "children"), Output("balance-context", "children"),
         Output("balance-window", "children"), Output("balance-figure", "figure"),
-        Output("balance-comparison-status", "children"), Output("balance-comparison", "children"),
-        Output("balance-patch-detail", "children"), Output("balance-ranking", "figure"),
-        Output("balance-ranking", "style"), Output("balance-rank-caption", "children"),
-        Output("balance-evidence-title", "children"), Output("balance-ranking-title", "children"),
-        Output("balance-count-definition", "children"),
+        Output("balance-comparison-status", "children"),
+        Output("balance-patch-detail", "children"),
         Input("balance-range", "value"), Input("balance-card", "value"), Input("balance-pool", "value"),
         Input("balance-group", "value"), Input("balance-ascension", "value"),
         Input("balance-floor", "value"), Input("balance-metric", "value"), Input("balance-upgrade", "value"),
@@ -153,20 +153,14 @@ def register_balance_callbacks(app, provider, card_data, patch_notes):
         version_range = f"{builds[0]} – {builds[-1]} · {len(builds)} versions"
         if len(builds) == 1:
             version_range = f"{builds[0]} · 1 version"
-        evidence_title = f"{card_label(form)} · before / after"
-        ranking_title = "Cards named in selected range · " + METRICS[metric].lower()
-        definition = ("Counts: picks / offers." if metric == "pickrate"
-                      else "Counts: picks in winning runs / all picks. Counts card choices, not distinct runs.")
+
         notes = _notes_for_range(balance_notes, builds)
         details = patch_details(notes, card)
-        if len(builds) < 2:
-            message = "Select a range spanning at least two recorded versions."
-            return (title, context, version_range, figure, message,
-                    html.P("No before/after comparison in this range."), details,
-                    empty_chart(message), {"height": "220px"}, "", evidence_title,
-                    ranking_title, definition)
+       
 
         pair = (builds[0], builds[-1])
+        
+        ## marks the builds that have notes for the selected card in the range
         update_builds = set()
         for note in notes.values():
             if card not in note["cards"]:
@@ -184,6 +178,7 @@ def register_balance_callbacks(app, provider, card_data, patch_notes):
                 [build for build in builds if build in update_builds],
             )
 
+        ## Compose the status message at the top of the comparison table and patch details.
         gap = (build_date(pair[1]) - build_date(pair[0])).days
         status = [html.Strong(f"Before {pair[0]} → After {pair[1]} · {gap} days apart")]
         patch_update_count = "patch update" if len(notes) == 1 else "patch updates"
@@ -192,27 +187,6 @@ def register_balance_callbacks(app, provider, card_data, patch_notes):
             tracks = ["main" if build in constants.main_versions else "beta" if build in constants.beta_versions
                       else "unclassified" for build in pair]
             status.append(html.Span(f"Release groups: {tracks[0]} → {tracks[1]}."))
-        names = set(pool_cards(pool))
-        named_cards = sorted(
-            name + ("+1" if upgrade else "")
-            for name in {
-                card_name
-                for note in notes.values()
-                for card_name in note["cards"]
-            }
-            if name in names
-        )
-        ranking, shown = rank_cards(tables, named_cards, pair, metric, form)
-        sort_label = "Largest absolute change in either Ascension first." if len(tables) == 2 else "Largest absolute change first."
-        caption = f"{shown} of {len(named_cards)} cards named in updates have a comparison. "
-        if shown:
-            caption += sort_label + " Select a dot to inspect a card. — means unavailable, not zero."
-        if shown < len(named_cards):
-            unavailable = [card_label(name) for name in named_cards if not any(
-                data.loc[(data["card"] == name) & data["patch"].isin(pair), metric].notna().sum() == 2
-                for data in tables.values()
-            )]
-            caption += " No comparison available for: " + ", ".join(unavailable) + "."
-        return (title, context, version_range, figure, status, comparison_table(card_tables, pair, metric),
-                details, ranking, {"height": f"{max(220, shown * 42 + 100)}px"}, caption,
-                evidence_title, ranking_title, definition)
+   
+        return (title, context, version_range, figure, status, 
+                details)
