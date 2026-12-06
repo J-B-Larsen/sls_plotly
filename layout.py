@@ -446,7 +446,11 @@ def build_balance_tab(card_data, has_patch_context=True):
         ], className="balance-history-heading"),
         dcc.Graph(id="balance-figure", responsive=True,
                   config={"displayModeBar": False, "scrollZoom": False, "doubleClick": False}),
-        html.P("Release order, not elapsed time. Gaps = no data.",
+        html.P(
+               [
+                   html.Span(className="balance-patch-swatch", **{"aria-hidden": "true"}),
+                   "Bars mark patches with changes for the selected card.",
+               ],
                className="balance-muted balance-axis-note"),
     ], className="balance-panel balance-history-panel")
 
@@ -456,11 +460,8 @@ def build_balance_tab(card_data, has_patch_context=True):
         html.Div(id="balance-patch-detail", className="balance-patch-detail"),
     ], className="balance-panel balance-note-panel")
     vector = html.Section([
-        html.H2("Patch changes across selected range"),
-        html.P(
-            "Uses the shared filters and the selected version-range endpoints.",
-            className="balance-muted",
-        ),
+        html.H2("Pick/winrate changes across selected range"),
+
         html.Div(id="vector-status", className="vector-status", **{"aria-live": "polite"}),
         html.Div(
             html.Div(id="patch-vector", className="vector-graph-stack"),

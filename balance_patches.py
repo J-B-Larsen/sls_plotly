@@ -66,8 +66,8 @@ def mark_builds(figure, builds, selected_builds):
     """Highlight the selected builds on the history chart."""
     for build in selected_builds:
         index = builds.index(build)
-        figure.add_vrect(x0=index - 0.18, x1=index + 0.18, fillcolor="#74869a",
-                         opacity=0.16, layer="below", line_width=0)
+        figure.add_vrect(x0=index - 0.18, x1=index + 0.18, fillcolor="#DFDFDF",
+                          layer="below", line_width=0)
     figure.update_layout(margin=dict(l=80, r=80, t=90), legend=dict(y=1.26))
 
 

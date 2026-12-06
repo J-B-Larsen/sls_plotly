@@ -451,6 +451,14 @@ body {
 #balance-window { font-variant-numeric: tabular-nums; }
 #balance-range { width: auto; margin: 4px 12px 0; min-width: 0; }
 .balance-axis-note { margin-top: 2px !important; }
+.balance-patch-swatch {
+    display: inline-block;
+    width: 0.75em;
+    height: 0.75em;
+    margin-right: 0.35em;
+    background: #DFDFDF;
+    vertical-align: -0.05em;
+}
 
 .balance-dashboard button { cursor: pointer; }
 .balance-dashboard button:focus-visible, .balance-dashboard summary:focus-visible {
