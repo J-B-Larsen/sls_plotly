@@ -3,7 +3,7 @@
 from dash import dcc, html
 
 from sls_plotly import constants
-from sls_plotly.balance_patches import BUILD_GROUPS, FLOOR_LABELS, card_label
+from sls_plotly.balance_layout import build_balance_tab
 from sls_plotly.pair_history import VERSION_HISTORY_NOTE
 from sls_plotly.pair_context import CONTEXT_OPTIONS, progression_label
 
@@ -20,7 +20,6 @@ HEATMAP_VIEW_OPTIONS = [
     {"label": "Version difference", "value": "difference"},
 ]
 HEATMAP_SORT_OPTIONS = ["pickrate", "rarity", "a-z"]
-EMPTY_PATCH_NOTES = "## Patch notes viewer\n\nThis is where the patch notes will be displayed."
 
 
 def _options(values):
@@ -369,122 +368,6 @@ def build_card_explorer_tab(card_data, context):
         ],
     )
 
-
-def patch_slider_marks(patches):
-    """Format version labels below the range slider."""
-    style = {
-        "transform": "rotate(90deg)",
-        "fontSize": "10px",
-        "transformOrigin": "top left",
-        "whiteSpace": "nowrap",
-        "top": "16px",
-        "marginLeft": "8px",
-    }
-    return {
-        index: {"label": version, "style": style}
-        for index, version in enumerate(patches)
-    }
-
-
-def _balance_control(label, component):
-    return html.Div(
-        [html.Label(label, htmlFor=component.id), component],
-        className="balance-filter",
-    )
-
-
-def _balance_radio(label, identifier, options, value):
-    return html.Fieldset([
-        html.Legend(label),
-        dcc.RadioItems(id=identifier, options=options, value=value, inline=True, className="balance-segments"),
-    ], className="balance-choice")
-
-
-def build_balance_tab(card_data, has_patch_context=True):
-    """Keep the patch overview and selected-card evidence visible together."""
-    silent_cards = sorted({name.removesuffix("+1") for name in card_data.loc[card_data["color"] == "silent", "name"]})
-    last_patch = len(constants.main_versions) - 1
-    pools = {"THE_SILENT": "Silent", "IRONCLAD": "Ironclad", "DEFECT": "Defect", "WATCHER": "Watcher", "COLORLESS": "Colorless"}
-    ascensions = [{"label": "0", "value": 0}, {"label": "20", "value": 20},
-                  {"label": "Compare 0 and 20", "value": "compare"}]
-    if not has_patch_context:
-        ascensions = [{"label": "0 + 20 pooled only", "value": "all"}]
-    controls = html.Section([
-        html.Div([
-            _balance_control("Card pool", dcc.Dropdown(id="balance-pool", value="THE_SILENT", clearable=False,
-                options=[{"label": label, "value": pool} for pool, label in pools.items()])),
-            _balance_control("Release group", dcc.Dropdown(id="balance-group", value="main", clearable=False,
-                options=[{"label": label, "value": group} for group, label in BUILD_GROUPS.items()])),
-            _balance_control("Floors", dcc.Dropdown(id="balance-floor", value="all", clearable=False,
-                disabled=not has_patch_context,
-                options=[{"label": "All floor groups", "value": "all"}] + [
-                    {"label": "Floors " + label, "value": index} for index, label in enumerate(FLOOR_LABELS)])),
-        ], className="balance-filters"),
-        html.Div([
-            html.Label("Patch to investigate", htmlFor="balance-range"),
-            dcc.RangeSlider(id="balance-range", min=0, max=last_patch, step=1, value=[0, last_patch],
-                            marks={}, allowCross=False, allow_direct_input=False),
-            html.Span(id="balance-window"),
-        ], className="balance-range-filter"),
-        html.Div([
-            _balance_radio("Difficulty (Ascension)", "balance-ascension", ascensions,
-                           "compare" if has_patch_context else "all"),
-            _balance_radio("Pick rate or Win rate", "balance-metric", [
-                {"label": "Pick rate", "value": "pickrate"},
-                {"label": "Win rate among picks", "value": "winrate"}], "pickrate"),
-            _balance_radio("Card form", "balance-upgrade", [
-                {"label": "Original", "value": 0}, {"label": "Upgraded", "value": 1}], 0),
-        ], className="balance-shared-choices"),
-    ], className="balance-toolbar", **{"aria-label": "Shared analysis filters"})
-
-    history = html.Section([
-        html.Div([
-            html.H2(id="balance-title", **{"aria-live": "polite"}),
-            html.Div(_balance_control("Inspect card", dcc.Dropdown(
-                id="balance-card", options=[{"label": card, "value": card} for card in silent_cards],
-                value="Backflip", clearable=False)), className="balance-card-picker"),
-        ], className="balance-history-heading"),
-        dcc.Graph(id="balance-figure", responsive=True,
-                  config={"displayModeBar": False, "scrollZoom": False, "doubleClick": False}),
-        html.P("Release order, not elapsed time. Gaps = no data.",
-               className="balance-muted balance-axis-note"),
-    ], className="balance-panel balance-history-panel")
-
-
-    notes = html.Section([
-        html.H2("Selected card’s updates in range"),
-        html.Div(id="balance-patch-detail", className="balance-patch-detail"),
-    ], className="balance-panel balance-note-panel")
-    vector = html.Section([
-        html.H2("Patch changes across selected range"),
-        html.P(
-            "Uses the shared filters and the selected version-range endpoints.",
-            className="balance-muted",
-        ),
-        html.Div(id="vector-status", className="vector-status", **{"aria-live": "polite"}),
-        html.Div(
-            html.Div(id="patch-vector", className="vector-graph-stack"),
-            className="vector-graph-card",
-        ),
-        html.P(
-            "Each vector shows: horizontal = change in pick rate, "
-            "vertical = change in win rate among picks.",
-            className="vector-footnote",
-        ),
-    ], className="balance-panel balance-vector-panel")
-
-    return dcc.Tab(label="Balance over time", value="Balance over time", className="row", children=html.Div([
-        controls,
-        html.Div([
-            html.Span(id="balance-context"),
-        ], className="balance-context-bar"),
-        html.Div(id="balance-comparison-status", className="balance-comparison-status", **{"aria-live": "polite"}),
-        html.Div([
-            html.Div([vector], className="balance-detail"),
-            html.Div([history, notes], className="balance-detail"),
-        ], className="balance-workspace"),
-
-    ], className="balance-dashboard"))
 
 def create_layout(card_data, context, has_patch_context=True):
     """Create the application layout."""
