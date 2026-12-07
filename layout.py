@@ -405,10 +405,6 @@ def build_balance_tab(card_data, has_patch_context=True):
     silent_cards = sorted({name.removesuffix("+1") for name in card_data.loc[card_data["color"] == "silent", "name"]})
     last_patch = len(constants.main_versions) - 1
     pools = {"THE_SILENT": "Silent", "IRONCLAD": "Ironclad", "DEFECT": "Defect", "WATCHER": "Watcher", "COLORLESS": "Colorless"}
-    ascensions = [{"label": "0", "value": 0}, {"label": "20", "value": 20},
-                  {"label": "Compare 0 and 20", "value": "compare"}]
-    if not has_patch_context:
-        ascensions = [{"label": "0 + 20 pooled only", "value": "all"}]
     controls = html.Section([
         html.Div([
             _balance_control("Card pool", dcc.Dropdown(id="balance-pool", value="THE_SILENT", clearable=False,
@@ -427,11 +423,6 @@ def build_balance_tab(card_data, has_patch_context=True):
             html.Span(id="balance-window"),
         ], className="balance-range-filter"),
         html.Div([
-            _balance_radio("Difficulty (Ascension)", "balance-ascension", ascensions,
-                           "compare" if has_patch_context else "all"),
-            _balance_radio("Pick rate or Win rate", "balance-metric", [
-                {"label": "Pick rate", "value": "pickrate"},
-                {"label": "Win rate among picks", "value": "winrate"}], "pickrate"),
             _balance_radio("Card form", "balance-upgrade", [
                 {"label": "Original", "value": 0}, {"label": "Upgraded", "value": 1}], 0),
         ], className="balance-shared-choices"),
@@ -440,6 +431,9 @@ def build_balance_tab(card_data, has_patch_context=True):
     history = html.Section([
         html.Div([
             html.H2(id="balance-title", **{"aria-live": "polite"}),
+            _balance_radio("Pick rate or Win rate", "balance-metric", [
+                {"label": "Pick rate", "value": "pickrate"},
+                {"label": "Win rate among picks", "value": "winrate"}], "pickrate"),
             html.Div(_balance_control("Inspect card", dcc.Dropdown(
                 id="balance-card", options=[{"label": card, "value": card} for card in silent_cards],
                 value="Backflip", clearable=False)), className="balance-card-picker"),
@@ -481,8 +475,8 @@ def build_balance_tab(card_data, has_patch_context=True):
         ], className="balance-context-bar"),
         html.Div(id="balance-comparison-status", className="balance-comparison-status", **{"aria-live": "polite"}),
         html.Div([
-            html.Div([vector], className="balance-detail"),
-            html.Div([history, notes], className="balance-detail"),
+            html.Div([vector, history], className="balance-detail"),
+            notes,
         ], className="balance-workspace"),
 
     ], className="balance-dashboard"))

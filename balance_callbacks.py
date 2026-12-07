@@ -30,11 +30,10 @@ def note_title(note):
     return f"{note['date']:%d %b %Y} · {note['patch']}"
 
 
-def selected_tables(provider, pool, group, ascension, floor):
-    # Never pool the two difficulties when the user asks to compare them.
-    levels = (0, 20) if ascension == "compare" else (ascension,)
+def selected_tables(provider, pool, group, floor):
+    levels = (0, 20) if provider.has_patch_context else (None,)
     if not provider.has_patch_context:
-        levels = (None,)
+        floor = "all"
     return {level: provider.get_comparison_per_patch(pool, group, level, None if floor == "all" else floor)
             for level in levels}
 
@@ -137,18 +136,16 @@ def register_balance_callbacks(app, provider,card_data, patch_notes):
         Output("balance-comparison-status", "children"),
         Output("balance-patch-detail", "children"),
         Input("balance-range", "value"), Input("balance-card", "value"), Input("balance-pool", "value"),
-        Input("balance-group", "value"), Input("balance-ascension", "value"),
+        Input("balance-group", "value"),
         Input("balance-floor", "value"), Input("balance-metric", "value"), Input("balance-upgrade", "value"),
     )
-    def update_balance(window, card, pool, group, ascension, floor, metric, upgrade):
+    def update_balance(window, card, pool, group, floor, metric, upgrade):
         builds = visible_builds(constants.patches_for_group(group), window)
-        tables = selected_tables(provider, pool, group, ascension, floor)
+        tables = selected_tables(provider, pool, group, floor)
         form = card + ("+1" if upgrade else "")
         card_tables = {level: data[data["card"] == form].set_index("patch") for level, data in tables.items()}
         figure = patch_history(card_tables, builds, metric)
-        context = f"{BUILD_GROUPS[group]} · {context_label(ascension, floor)}"
-        if not provider.has_patch_context:
-            context = f"{BUILD_GROUPS[group]} · Ascensions 0 and 20 pooled · all floor groups"
+        context = f"{BUILD_GROUPS[group]} · {context_label(provider.has_patch_context, floor)}"
         title = f"{card_label(form)} · {METRICS[metric]}"
         version_range = f"{builds[0]} – {builds[-1]} · {len(builds)} versions"
         if len(builds) == 1:

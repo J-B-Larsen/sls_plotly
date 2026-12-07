@@ -3,6 +3,7 @@
 import unittest
 from unittest.mock import patch
 
+import numpy as np
 import pandas as pd
 from dash import Dash, html
 
@@ -12,7 +13,7 @@ from sls_plotly.balance_callbacks import register_balance_callbacks, select_card
 from sls_plotly.balance_patches import comparison_changes, rank_cards, surrounding_builds, build_date
 from sls_plotly.data_provider import _patch_rates
 from sls_plotly.layout import build_balance_tab
-from sls_plotly.patch_vector_callbacks import patch_vector_figure
+from sls_plotly.patch_vector_callbacks import patch_vector_figures
 from sls_plotly.patch_vector_callbacks import register_patch_vector_callbacks
 
 
@@ -58,42 +59,15 @@ class BalanceViewsTest(unittest.TestCase):
         self.assertTrue(any(note.text == "A20: —" for note in figure.layout.annotations))
 
     def test_patch_vector_uses_pick_and_win_rate_changes(self):
-        figure = patch_vector_figure(
-            self.tables,
-            ["A"],
-            VERSIONS[0],
-            VERSIONS[1],
-            0,
-            "A",
-        )
-        changes = {
-            trace.xaxis: (trace.x[0], trace.y[0])
-            for trace in figure.data
-            if trace.type == "scatter"
-            and isinstance(trace.name, str)
-            and trace.name.startswith("Ascension ")
-            and len(trace.x) > 0
-        }
-        self.assertEqual(changes["x"], (-20.0, -25.0))
-        self.assertEqual(changes["x2"], (30.0, 15.0))
-        self.assertEqual(figure.layout.xaxis.range, figure.layout.xaxis2.range)
-        self.assertEqual(figure.layout.yaxis.range, figure.layout.yaxis2.range)
-        self.assertEqual(figure.layout.height, 1300)
-        self.assertGreater(
-            figure.layout.yaxis.domain[0],
-            figure.layout.yaxis2.domain[0],
-        )
-        self.assertEqual(figure.layout.yaxis.scaleanchor, "x")
-        self.assertEqual(figure.layout.yaxis2.scaleanchor, "x2")
-        self.assertEqual(
-            [trace.name for trace in figure.data if trace.showlegend],
-            ["Ascension 0", "Ascension 20"],
-        )
-        self.assertLess(figure.layout.legend.y, 0)
-        self.assertEqual(
-            sum(trace.marker.symbol == "star" for trace in figure.data if trace.type == "scatter"),
-            2,
-        )
+        figures = patch_vector_figures(self.tables, *VERSIONS[:2], 0, "A")
+        for figure, expected in zip(figures, [(-20, -25), (30, 15)], strict=True):
+            star = next(trace for trace in figure.data if trace.type == "scatter" and trace.marker.symbol == "star")
+            self.assertEqual((star.x[0], star.y[0]), expected)
+            self.assertEqual(figure.layout.yaxis.scaleanchor, "x")
+            self.assertEqual(figure.layout.yaxis.scaleratio, 1)
+        for axis in ("xaxis", "yaxis"):
+            self.assertEqual(figures[0].layout[axis].range, figures[1].layout[axis].range)
+            self.assertEqual(figures[0].layout[axis].range, (-1, 1))
 
     def test_patch_vector_shows_each_distribution_and_keeps_ten_per_ascension(self):
         names = [f"Card {index}" for index in range(24)]
@@ -102,64 +76,52 @@ class BalanceViewsTest(unittest.TestCase):
             records = []
             for index, name in enumerate(names[start:start + 12], start=start + 1):
                 records.extend([
-                    {"card": name, "patch": VERSIONS[0], "pickrate": 0, "winrate": 0},
-                    {"card": name, "patch": VERSIONS[1], "pickrate": index, "winrate": 0},
+                    {"card": name, "patch": VERSIONS[0], "pickrate": 0, "winrate": 0,
+                     "total_picks": 50 if name == names[0] else 51},
+                    {"card": name, "patch": VERSIONS[1], "pickrate": index, "winrate": 0,
+                     "total_picks": 50 if name == names[-1] else 51},
                 ])
             tables[level] = pd.DataFrame(records)
+            tables[level]["total_offers"] = 1000
 
-        figure = patch_vector_figure(
-            tables,
-            names,
-            VERSIONS[0],
-            VERSIONS[1],
-            0,
-        )
+        figures = patch_vector_figures(tables, *VERSIONS[:2], 0, card=names[0])
+        for panel, figure in enumerate(figures):
+            density, contours, dots, top = figure.data[:4]
+            self.assertEqual(density.type, "heatmap")
+            self.assertFalse(density.hoverongaps)
+            self.assertFalse(density.showscale)
+            self.assertTrue(all(color == "rgba(0,0,0,0)" for _, color in density.colorscale))
+            self.assertEqual(contours.type, "contour")
+            self.assertEqual(contours.hoverinfo, "skip")
+            np.testing.assert_array_equal(contours.x, (density.x[:-1] + density.x[1:]) / 2)
+            np.testing.assert_array_equal(contours.y, (density.y[:-1] + density.y[1:]) / 2)
+            np.testing.assert_array_equal(contours.z, [[value or 0 for value in row] for row in density.z])
+            self.assertEqual(sum(value for row in density.z for value in row if value is not None), 12)
+            self.assertTrue(any(None in row for row in density.z))
+            for edges in (density.x, density.y):
+                self.assertEqual((edges[0], edges[-1]), (-100, 100))
+            start = panel * 12
+            self.assertEqual(set(dots.text), set(names[start:start + 2]))
+            self.assertEqual(set(top.text), set(names[start + 2:start + 12]))
+            self.assertLess(dots.marker.size, top.marker.size)
+            self.assertLess(dots.marker.opacity, 1)
+            self.assertEqual({a.x for a in figure.layout.annotations}, set(top.x))
+            left, right = figure.layout.xaxis.range
+            self.assertAlmostEqual(right - left, (23 - 2) * 1.1)
+            self.assertAlmostEqual((left + right) / 2, 12.5)
+            self.assertAlmostEqual(right - left, figure.layout.yaxis.range[1] - figure.layout.yaxis.range[0])
+        self.assertEqual(figures[0].data[-1].marker.symbol, "star")
 
-        density = next(
-            trace for trace in figure.data
-            if trace.type == "histogram2dcontour"
-        )
-        densities = [
-            trace for trace in figure.data
-            if trace.type == "histogram2dcontour"
-        ]
-        individual_traces = [
-            trace for trace in figure.data
-            if trace.type == "scatter"
-            and isinstance(trace.name, str)
-            and trace.name.startswith("Ascension ")
-            and len(trace.x) > 0
-        ]
-        self.assertEqual(sum(len(trace.x) for trace in densities), 24)
-        self.assertEqual(density.xaxis, "x")
-        self.assertEqual(sum(len(trace.x) for trace in individual_traces), 20)
-        self.assertTrue(all(len(trace.x) == 10 for trace in individual_traces))
-        self.assertEqual(len(figure.layout.shapes), 4)
-        self.assertTrue(all(shape.layer == "above" for shape in figure.layout.shapes))
-        self.assertEqual(figure.layout.xaxis.range, figure.layout.xaxis2.range)
-
-    def test_patch_vector_shows_one_plot_for_one_selected_ascension(self):
-        figure = patch_vector_figure(
-            {20: self.tables[20]},
-            ["A"],
-            VERSIONS[0],
-            VERSIONS[1],
-            0,
-            "A",
-        )
-
-        self.assertNotIn("xaxis2", figure.layout.to_plotly_json())
-        self.assertEqual(figure.layout.yaxis.scaleanchor, "x")
-        self.assertEqual(figure.layout.height, 650)
-        ascension_trace = next(
-            trace for trace in figure.data
-            if trace.name == "Ascension 20"
-        )
-        self.assertEqual(ascension_trace.xaxis, "x")
-        self.assertEqual(
-            sum(trace.marker.symbol == "star" for trace in figure.data if trace.type == "scatter"),
-            1,
-        )
+    def test_empty_and_constant_panels_follow_the_selected_range(self):
+        tables = {0: self.tables[0].iloc[:0], 20: self.tables[20]}
+        tables[20][["total_offers", "total_picks", "picked_wins"]] *= 3
+        first = patch_vector_figures(tables, *VERSIONS[:2], 0)
+        second = patch_vector_figures(tables, VERSIONS[0], VERSIONS[2], 0)
+        for panels, center in ((first, 30), (second, 50)):
+            for figure in panels:
+                self.assertEqual(figure.layout.xaxis.range, (center - 1, center + 1))
+        empty = patch_vector_figures(tables, *VERSIONS[:2], 1)
+        self.assertTrue(all(figure.layout.xaxis.range == (-1, 1) for figure in empty))
 
     def test_patch_vector_is_part_of_balance_tab(self):
         tab = build_balance_tab(pd.DataFrame({
@@ -171,6 +133,9 @@ class BalanceViewsTest(unittest.TestCase):
             for component in tab._traverse()
             if getattr(component, "id", None)
         }
+        self.assertNotIn("balance-ascension", component_ids)
+        history = next(c for c in tab._traverse() if "balance-history-panel" in getattr(c, "className", ""))
+        self.assertIn("balance-metric", [getattr(c, "id", None) for c in history._traverse()])
         self.assertIn("patch-vector", component_ids)
         self.assertIn("balance-range", component_ids)
         self.assertNotIn("balance-patch", component_ids)
@@ -190,13 +155,7 @@ class BalanceViewsTest(unittest.TestCase):
             ["A", VERSIONS[1], 100, 60, 30],
         ])
         for pooled_level in ("pooled", None, float("nan")):
-            figure = patch_vector_figure(
-                {pooled_level: pooled},
-                ["A"],
-                VERSIONS[0],
-                VERSIONS[1],
-                0,
-            )
+            figure, = patch_vector_figures({pooled_level: pooled}, *VERSIONS[:2], 0)
             pooled_trace = next(
                 trace for trace in figure.data
                 if trace.name == "Ascensions 0 + 20 pooled"
@@ -235,13 +194,12 @@ class BalanceViewsTest(unittest.TestCase):
             "balance-pool",
             "balance-group",
             "balance-range",
-            "balance-ascension",
             "balance-floor",
             "balance-upgrade",
             "balance-card",
         ])
 
-        def request_vector(ascension):
+        def request_vector():
             return client.post("/_dash-update-component", json={
                 "output": next(
                     key for key, value in app.callback_map.items()
@@ -253,7 +211,6 @@ class BalanceViewsTest(unittest.TestCase):
                     {"id": "balance-pool", "property": "value", "value": "THE_SILENT"},
                     {"id": "balance-group", "property": "value", "value": "main"},
                     {"id": "balance-range", "property": "value", "value": [0, 2]},
-                    {"id": "balance-ascension", "property": "value", "value": ascension},
                     {"id": "balance-floor", "property": "value", "value": "all"},
                     {"id": "balance-upgrade", "property": "value", "value": 0},
                     {"id": "balance-card", "property": "value", "value": "A"},
@@ -266,30 +223,24 @@ class BalanceViewsTest(unittest.TestCase):
             return_value=VERSIONS,
         ):
             client = app.server.test_client()
-            response = request_vector(0)
-            compare_response = request_vector("compare")
+            compare_response = request_vector()
+            provider.has_patch_context = False
+            pooled_response = request_vector()
 
-        self.assertEqual(response.status_code, 200, response.data)
-        single_graph = response.get_json()["response"]["patch-vector"]["children"]
-        figure = single_graph["props"]["figure"]
-        self.assertEqual(
-            figure["layout"]["title"]["text"],
-            f"{VERSIONS[0]} <b>→</b> {VERSIONS[2]}",
-        )
-        self.assertEqual(single_graph["props"]["style"]["height"], "650px")
-        self.assertEqual(provider.calls[0], ("THE_SILENT", "main", 0, None))
-
+        self.assertEqual(pooled_response.status_code, 200, pooled_response.data)
+        pooled = pooled_response.get_json()["response"]
+        self.assertEqual(len(pooled["patch-vector"]["children"]), 1)
+        self.assertIn("pooled", pooled["vector-status"]["children"])
+        self.assertEqual(provider.calls[-1], ("THE_SILENT", "main", None, None))
         self.assertEqual(compare_response.status_code, 200, compare_response.data)
         compare_graphs = compare_response.get_json()["response"]["patch-vector"]["children"]
         self.assertEqual(len(compare_graphs), 2)
         compare_figures = [graph["props"]["figure"] for graph in compare_graphs]
-        self.assertTrue(all(figure["layout"]["height"] == 650 for figure in compare_figures))
-        self.assertTrue(all(graph["props"]["style"]["height"] == "650px" for graph in compare_graphs))
         self.assertEqual(
             compare_figures[0]["layout"]["xaxis"]["range"],
             compare_figures[1]["layout"]["xaxis"]["range"],
         )
-        self.assertEqual(provider.calls[-2:], [
+        self.assertEqual(provider.calls[:2], [
             ("THE_SILENT", "main", 0, None),
             ("THE_SILENT", "main", 20, None),
         ])
@@ -334,7 +285,7 @@ class BalanceViewsTest(unittest.TestCase):
                 return args
 
         provider = Provider()
-        result = selected_tables(provider, "IRONCLAD", "beta", "compare", 3)
+        result = selected_tables(provider, "IRONCLAD", "beta", 3)
         self.assertEqual(list(result), [0, 20])
         self.assertEqual(provider.calls, [("IRONCLAD", "beta", 0, 3), ("IRONCLAD", "beta", 20, 3)])
 
@@ -391,7 +342,7 @@ class BalanceInteractionTest(unittest.TestCase):
     def test_manual_card_selection_updates_evidence_without_reset_path(self):
         values = {
             "balance-range": [0, 1], "balance-card": "Other", "balance-pool": "THE_SILENT",
-            "balance-group": "main", "balance-ascension": "compare",
+            "balance-group": "main",
             "balance-floor": "all", "balance-metric": "pickrate", "balance-upgrade": 0,
         }
         with patch(
@@ -400,13 +351,9 @@ class BalanceInteractionTest(unittest.TestCase):
         ):
             result = self.invoke("balance-title", values, "balance-card.value")
         self.assertEqual(result["balance-title"]["children"], "Other · Pick rate")
-        self.assertEqual(result["balance-evidence-title"]["children"], "Other · before / after")
-        figure = result["balance-ranking"]["figure"]
-        self.assertFalse(any("◀" in label for label in figure["layout"]["yaxis"]["ticktext"]))
-        table = result["balance-comparison"]["children"]
-        cells = table["props"]["children"][1]["props"]["children"][0]["props"]["children"]
-        self.assertEqual(cells[1]["props"]["children"][0]["props"]["children"], "10.00%")
-        self.assertEqual(cells[2]["props"]["children"][0]["props"]["children"], "30.00%")
+        traces = result["balance-figure"]["figure"]["data"]
+        self.assertEqual([trace["name"] for trace in traces], ["Ascension 0", "Ascension 20"])
+        self.assertEqual(result["balance-figure"]["figure"]["layout"]["yaxis"]["range"], [0, 40])
 
     def test_patch_range_marks_every_version(self):
         with patch(
@@ -426,7 +373,7 @@ class BalanceInteractionTest(unittest.TestCase):
     def test_range_displays_patch_notes_for_selected_card(self):
         values = {
             "balance-range": [0, 1], "balance-card": "Named", "balance-pool": "THE_SILENT",
-            "balance-group": "main", "balance-ascension": "compare", "balance-floor": "all",
+            "balance-group": "main", "balance-floor": "all",
             "balance-metric": "pickrate", "balance-upgrade": 0,
         }
         with patch(
@@ -441,13 +388,12 @@ class BalanceInteractionTest(unittest.TestCase):
             details["props"]["children"][0]["props"]["children"][0]["props"]["children"],
             "14 Jan 2020 · Update",
         )
-        self.assertIn("Cards named in selected range", result["balance-ranking-title"]["children"])
 
     def test_selected_card_patch_notes_mark_before_and_after_builds(self):
         builds = constants.patches_for_group("main")
         values = {
             "balance-range": [0, len(builds) - 1], "balance-card": "Named", "balance-pool": "THE_SILENT",
-            "balance-group": "main", "balance-ascension": "compare", "balance-floor": "all",
+            "balance-group": "main", "balance-floor": "all",
             "balance-metric": "pickrate", "balance-upgrade": 0,
         }
         for card, patch_date in (("Named", "2020-01-14"), ("Other", "2019-07-01")):

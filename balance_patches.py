@@ -22,12 +22,11 @@ def card_label(name):
     return name.removesuffix("+1") + " (upgraded)" if name.endswith("+1") else name
 
 
-def context_label(ascension, floor):
-    difficulty = {"compare": "Ascensions 0 and 20 separately", "all": "Ascensions 0 and 20 pooled"}.get(
-        ascension, f"Ascension {ascension}"
-    )
+def context_label(has_patch_context, floor):
+    if not has_patch_context:
+        return "Ascensions 0 and 20 pooled · all floor groups"
     floors = "all floor groups" if floor == "all" else f"floors {FLOOR_LABELS[floor]}"
-    return f"{difficulty} · {floors}"
+    return f"Ascensions 0 and 20 separately · {floors}"
 
 
 def build_date(build):

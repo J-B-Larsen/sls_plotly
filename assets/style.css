@@ -416,7 +416,7 @@ body {
 
 .balance-workspace {
     display: grid;
-    grid-template-columns: minmax(360px, 0.9fr) minmax(0, 1.6fr);
+    grid-template-columns: minmax(0, 4fr) minmax(200px, 1fr);
     gap: 14px;
     align-items: start;
 }
@@ -487,7 +487,17 @@ body {
 .balance-footnote { margin: 8px 0 0; color: #485864; font-size: 0.75rem; }
 
 .vector-status { color: #485864; font-size: 0.78rem; }
-.vector-graph-stack { display: flex; flex-direction: column; }
+.vector-graph-stack { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
+.vector-graph-stack > .dash-graph { width: 100%; aspect-ratio: 1; min-width: 0; }
+.vector-graph-stack > .dash-graph:only-child { max-width: 650px; margin: auto; }
+#patch-vector .js-plotly-plot { position: relative; }
+.vector-bin-highlight {
+    position: absolute;
+    pointer-events: none;
+    background: rgba(25, 55, 75, 0.13);
+    border: 1px solid #495f70;
+    box-sizing: border-box;
+}
 .vector-graph-card {
     min-height: 0;
     width: 100%;
@@ -509,6 +519,7 @@ body {
     #app-container:has(.balance-dashboard) { padding: 12px 10px; }
     .balance-filters { grid-template-columns: 1fr; }
     .balance-shared-choices { gap: 12px; }
+    .vector-graph-stack { grid-auto-flow: row; }
     .balance-history-heading { flex-wrap: wrap; }
     .balance-card-picker { flex-basis: 100%; }
     .balance-history-panel { height: 520px; }
