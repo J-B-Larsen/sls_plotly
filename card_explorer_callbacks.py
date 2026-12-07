@@ -1,6 +1,6 @@
 """Dash callbacks for the card-data explorer tab."""
 
-from dash import Input, Output, ctx, no_update
+from dash import Input, Output, Patch, State, ctx, no_update
 
 from sls_plotly.winrate import (
     card_context_heatmap,
@@ -50,10 +50,10 @@ def _selected_card_names(selection):
     names = []
     for point in (selection or {}).get("points", []):
         customdata = point.get("customdata")
-        if not isinstance(customdata, (list, tuple)) or len(customdata) < 3:
+        if not isinstance(customdata, (list, tuple)) or len(customdata) < 1:
             continue
-        if isinstance(customdata[2], str):
-            names.append(customdata[2])
+        if isinstance(customdata[0], str):
+            names.append(customdata[0])
     return names
 
 
@@ -75,10 +75,10 @@ def _clicked_card_name(click_data):
         return None
 
     customdata = points[0].get("customdata")
-    if not isinstance(customdata, (list, tuple)) or len(customdata) < 3:
+    if not isinstance(customdata, (list, tuple)) or len(customdata) < 1:
         return None
 
-    name = customdata[2]
+    name = customdata[0]
     return name if isinstance(name, str) else None
 
 
@@ -97,15 +97,27 @@ def register_card_explorer_callbacks(app, provider, card_data):
     @app.callback(
         Output("pick/winrate", "figure"),
         Output("explorer-context-label", "children"),
-        Input("character-dropdown1", "value"),
         Input("card-select-explorer", "value"),
         Input("explorer-ascension", "value"),
         Input("explorer-context-store", "data"),
+        State("pick/winrate", "relayoutData"),
     )
-    def update_pick_winrate(character, selected_card, ascension, context_selection):
+    def update_pick_winrate(selected_card, ascension, context_selection, viewport):
         data = _explorer_data(provider, ascension, context_selection)
         label = _context_label(context_selection, hp_bucket_size)
-        return winrate(data, character, selected_card), label
+        figure = winrate(data, selected_card)
+        if list(ctx.triggered_prop_ids) == ["card-select-explorer.value"]:
+            # A card click changes the outline and annotation only.
+            selection = Patch()
+            for index, trace in enumerate(figure.data):
+                selection["data"][index]["marker"]["line"] = trace.marker.line.to_plotly_json()
+            selection["layout"]["annotations"] = [a.to_plotly_json() for a in figure.layout.annotations]
+            for axis in ("xaxis", "yaxis"):
+                bounds = [viewport.get(f"{axis}.range[{i}]") for i in (0, 1)] if viewport else []
+                if bounds and None not in bounds:
+                    selection["layout"][axis]["range"] = bounds
+            return selection, no_update
+        return figure, label
 
     @app.callback(
         Output("pickrate-horizon", "figure"),

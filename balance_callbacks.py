@@ -177,7 +177,7 @@ def register_balance_callbacks(app, provider,card_data, patch_notes):
 
         ## Compose the status message at the top of the comparison table and patch details.
         gap = (build_date(pair[1]) - build_date(pair[0])).days
-        status = [html.Strong(f"Before {pair[0]} → After {pair[1]} · {gap} days apart")]
+        status = [html.Strong(f"{gap} days between endpoints")]
         patch_update_count = "patch update" if len(notes) == 1 else "patch updates"
         status.append(html.Span(f"{len(notes)} {patch_update_count} in the selected range."))
         if group == "all":

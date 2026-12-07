@@ -141,7 +141,7 @@ class BalanceViewsTest(unittest.TestCase):
         self.assertNotIn("balance-patch", component_ids)
         self.assertNotIn("vector-pool", component_ids)
         self.assertIn(
-            "Patch to investigate",
+            "Patch range",
             [
                 component.children
                 for component in tab._traverse()
@@ -230,7 +230,7 @@ class BalanceViewsTest(unittest.TestCase):
         self.assertEqual(pooled_response.status_code, 200, pooled_response.data)
         pooled = pooled_response.get_json()["response"]
         self.assertEqual(len(pooled["patch-vector"]["children"]), 1)
-        self.assertIn("pooled", pooled["vector-status"]["children"])
+        self.assertEqual(pooled["vector-status"]["children"], "")
         self.assertEqual(provider.calls[-1], ("THE_SILENT", "main", None, None))
         self.assertEqual(compare_response.status_code, 200, compare_response.data)
         compare_graphs = compare_response.get_json()["response"]["patch-vector"]["children"]

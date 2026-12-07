@@ -2,19 +2,10 @@
     align-items: center;
 }
 
-#explorer-context-reset {
-    padding: 8px 14px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    background: var(--surface);
-    color: var(--text);
-    cursor: pointer;
-}
-
 .explorer-context-label {
     flex: 1 1 260px;
     color: var(--muted-text);
-    font-size: 0.85rem;
+    font-size: var(--secondary-text-size);
 }
 
 .card-explorer-graphs {
@@ -32,10 +23,9 @@
 }
 
 
-.card-explorer-plot-title {
-    margin: 2px 0 8px 4px;
-    font-size: 1.1rem;
-    font-weight: 600;
+.card-explorer-plot-title + small {
+    margin: 4px 0 8px;
+    font-size: var(--secondary-text-size);
 }
 
 .card-explorer-plot-grid {
@@ -51,7 +41,7 @@
 .pickrate-horizon-graph {
     grid-column: 1;
     grid-row: 1;
-    height: var(--horizon-size) !important;
+    height: var(--horizon-size);
     min-height: 0;
 }
 
@@ -64,14 +54,14 @@
     grid-column: 1;
     grid-row: 2;
     width: 100%;
-    aspect-ratio: 0.995 / 1;
+    aspect-ratio: 1;
     min-height: 0;
 }
 
 .winrate-horizon-graph {
     grid-column: 2;
     grid-row: 2;
-    width: var(--horizon-size) !important;
+    width: var(--horizon-size);
     height: 100% !important;
     min-height: 0;
 }

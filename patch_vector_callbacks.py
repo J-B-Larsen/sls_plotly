@@ -5,17 +5,17 @@ from html import escape
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
-from dash import Input, Output, dcc
+from dash import ALL, Input, Output, ctx, dcc, no_update
 
 from sls_plotly import constants
 from sls_plotly.balance_callbacks import selected_tables
-from sls_plotly.balance_patches import ASCENSION_STYLES, BUILD_GROUPS, context_label, empty_chart
+from sls_plotly.balance_patches import ASCENSION_STYLES, empty_chart
 from sls_plotly.comparison import MIN_OBSERVATIONS
 
 
-def _patch_vector_graph(figure):
+def _patch_vector_graph(figure, panel=0):
     return dcc.Graph(
-        figure=figure,
+        id={"type": "balance-scatter", "panel": panel}, figure=figure,
         responsive=True,
         config={"displayModeBar": True, "scrollZoom": False},
     )
@@ -68,7 +68,7 @@ def patch_vector_figures(tables, from_patch, to_patch, upgrade, card=None, pool=
                 continue
             figure.add_trace(go.Scatter(
                 x=rows["pick_change"], y=rows["win_change"], mode="markers",
-                name=label, text=[escape(name) for name in rows.index],
+                name=label, customdata=rows.index.tolist(), text=[escape(name) for name in rows.index],
                 marker=marker, hovertemplate=hover, showlegend=False,
             ))
 
@@ -85,7 +85,7 @@ def patch_vector_figures(tables, from_patch, to_patch, upgrade, card=None, pool=
                 x=[selected.pick_change], y=[selected.win_change], mode="markers+text",
                 marker=dict(color="#FFD700", line=dict(width=2, color="DarkSlateGrey"),
                             size=20, symbol="star"),
-                text=[escape(card)], textposition="top right",
+                customdata=[card], text=[escape(card)], textposition="top right",
                 showlegend=False, hovertemplate=hover,
             ))
 
@@ -154,6 +154,17 @@ def register_patch_vector_callbacks(app, provider):
 
         tables = selected_tables(provider, pool, group, floor)
         figures = patch_vector_figures(tables, from_patch, to_patch, upgrade, card, pool)
-        context = context_label(provider.has_patch_context, floor)
-        status = f"{BUILD_GROUPS[group]} · {context} · {from_patch} → {to_patch}"
-        return [_patch_vector_graph(figure) for figure in figures], status
+        return [_patch_vector_graph(figure, i) for i, figure in enumerate(figures)], ""
+
+    @app.callback(
+        Output("balance-card", "value", allow_duplicate=True),
+        Input({"type": "balance-scatter", "panel": ALL}, "clickData"),
+        prevent_initial_call=True,
+    )
+    def inspect_clicked_card(clicks):
+        trigger = ctx.triggered_id
+        if not isinstance(trigger, dict) or trigger["panel"] >= len(clicks):
+            return no_update
+        points = (clicks[trigger["panel"]] or {}).get("points", [])
+        name = points[0].get("customdata") if points else None
+        return name if isinstance(name, str) else no_update

@@ -86,15 +86,15 @@ def _configure_heatmap_layout(figure, card_order_x, card_order_y):
         title_text="Not picked card",
         scaleanchor="x",
         scaleratio=1,
+        constraintoward="top",
         constrain="domain",
         automargin=True,
     )
     figure.update_layout(
-        title="Card comparison heatmap",
         xaxis=dict(side="top", tickangle=-45, tickfont=dict(size=10), automargin=True),
         yaxis=dict(autorange="reversed", tickfont=dict(size=10), automargin=True),
         legend=dict(orientation="h", yanchor="top", y=-0.06, xanchor="left", x=0),
-        margin=dict(t=175, l=20, r=20, b=55),
+        margin=dict(t=8, l=20, r=20, b=55),
         autosize=True,
     )
 

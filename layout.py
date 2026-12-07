@@ -19,7 +19,7 @@ HEATMAP_VIEW_OPTIONS = [
     {"label": "Preference", "value": "preference"},
     {"label": "Version difference", "value": "difference"},
 ]
-HEATMAP_SORT_OPTIONS = ["pickrate", "rarity", "a-z"]
+HEATMAP_SORT_OPTIONS = {"pickrate": "Pick rate", "rarity": "Rarity", "a-z": "A–Z"}
 EMPTY_PATCH_NOTES = "## Patch notes viewer\n\nThis is where the patch notes will be displayed."
 
 
@@ -33,7 +33,7 @@ def _labeled_control(label, component, *, control_id=None, class_name="filter-co
     properties = {"className": class_name}
     if control_id is not None:
         properties["id"] = control_id
-    return html.Div([html.Label(label), component], **properties)
+    return html.Div([html.Label(label, htmlFor=component.id, className="control-label"), component], **properties)
 
 
 def _version_dropdown(label, component_id, options, value):
@@ -58,32 +58,6 @@ def build_heatmap_controls():
 
     return html.Div(
         [
-            _labeled_control(
-                "Card pool",
-                dcc.Dropdown(
-                    id="character-dropdown1",
-                    options=CHARACTERS,
-                    value="silent",
-                ),
-            ),
-            _labeled_control(
-                "Picked card version",
-                dcc.RadioItems(
-                    id="picked-upgrade-radio",
-                    options=HEATMAP_UPGRADE_OPTIONS,
-                    value="off",
-                    inline=True,
-                ),
-            ),
-            _labeled_control(
-                "Not picked card version",
-                dcc.RadioItems(
-                    id="not-picked-upgrade-radio",
-                    options=HEATMAP_UPGRADE_OPTIONS,
-                    value="off",
-                    inline=True,
-                ),
-            ),
             _labeled_control(
                 "View",
                 dcc.RadioItems(
@@ -123,11 +97,28 @@ def build_heatmap_controls():
                 style={"display": "none"},
             ),
             _labeled_control(
-                "Sort order",
+                "Card pool",
+                dcc.Dropdown(
+                    id="character-dropdown1",
+                    options=CHARACTERS,
+                    value="silent",
+                ),
+            ),
+            _labeled_control(
+                "Picked card form",
                 dcc.RadioItems(
-                    id="Sort_order",
-                    options=HEATMAP_SORT_OPTIONS,
-                    value="pickrate",
+                    id="picked-upgrade-radio",
+                    options=HEATMAP_UPGRADE_OPTIONS,
+                    value="off",
+                    inline=True,
+                ),
+            ),
+            _labeled_control(
+                "Unpicked card form",
+                dcc.RadioItems(
+                    id="not-picked-upgrade-radio",
+                    options=HEATMAP_UPGRADE_OPTIONS,
+                    value="off",
                     inline=True,
                 ),
             ),
@@ -205,7 +196,7 @@ def build_context_controls(context):
                 ),
                 class_name="context-control context-range-control",
             ),
-            html.Button("Reset context", id="context-reset", n_clicks=0),
+            html.Button("Reset context filters", className="context-reset-button", id="context-reset", n_clicks=0),
         ],
         className="controls-panel context-controls-panel",
     )
@@ -226,7 +217,21 @@ def build_heatmap_tab(context):
                 children=[
                     html.Div(
                         className="chart-card heatmap-graph-container",
-                        children=[dcc.Graph(id="comparison-heatmap")],
+                        children=[
+                            html.Div([
+                                html.H3("Card comparison heatmap"),
+                                _labeled_control(
+                                    "Sort order",
+                                    dcc.RadioItems(
+                                        id="Sort_order",
+                                        options=[{"label": label, "value": value} for value, label in HEATMAP_SORT_OPTIONS.items()],
+                                        value="pickrate",
+                                        inline=True,
+                                    ),
+                                ),
+                            ], className="heatmap-heading"),
+                            dcc.Graph(id="comparison-heatmap", responsive=True),
+                        ],
                     ),
                     html.Div(
                         className="heatmap-rhs",
@@ -244,13 +249,13 @@ def build_heatmap_tab(context):
                                         ),
                                         class_name="pair-context-control",
                                     ),
-                                    dcc.Graph(id="pair-context"),
+                                    dcc.Graph(id="pair-context", responsive=True),
                                 ],
                             ),
                             html.Div(
                                 className="chart-card pair-history-container",
                                 children=[
-                                    dcc.Graph(id="pair-version-history"),
+                                    dcc.Graph(id="pair-version-history", responsive=True),
                                     html.Div(
                                         VERSION_HISTORY_NOTE,
                                         className="pair-history-note",
@@ -302,7 +307,7 @@ def build_card_explorer_tab(card_data, context):
                 class_name="filter-control",
             ),
             html.Button(
-                "Reset context brush",
+                "Clear context selection", className="context-reset-button",
                 id="explorer-context-reset",
                 n_clicks=0,
             ),
@@ -317,9 +322,10 @@ def build_card_explorer_tab(card_data, context):
         className="chart-card scatter-graph-container",
         children=[
             html.H3(
-                "Card Pick Rate vs Win Rate",
+                "Card pick rate vs win rate",
                 className="card-explorer-plot-title",
             ),
+            html.Small("Click a card to inspect it. Lasso cards to compare their distributions."),
             html.Div(
                 className="card-explorer-plot-grid",
                 children=[
@@ -386,13 +392,6 @@ def patch_slider_marks(patches):
     }
 
 
-def _balance_control(label, component):
-    return html.Div(
-        [html.Label(label, htmlFor=component.id), component],
-        className="balance-filter",
-    )
-
-
 def _balance_radio(label, identifier, options, value):
     return html.Fieldset([
         html.Legend(label),
@@ -407,36 +406,34 @@ def build_balance_tab(card_data, has_patch_context=True):
     pools = {"THE_SILENT": "Silent", "IRONCLAD": "Ironclad", "DEFECT": "Defect", "WATCHER": "Watcher", "COLORLESS": "Colorless"}
     controls = html.Section([
         html.Div([
-            _balance_control("Card pool", dcc.Dropdown(id="balance-pool", value="THE_SILENT", clearable=False,
+            _labeled_control("Card pool", dcc.Dropdown(id="balance-pool", value="THE_SILENT", clearable=False,
                 options=[{"label": label, "value": pool} for pool, label in pools.items()])),
-            _balance_control("Release group", dcc.Dropdown(id="balance-group", value="main", clearable=False,
+            _labeled_control("Inspect card", dcc.Dropdown(
+                id="balance-card", options=[{"label": card, "value": card} for card in silent_cards],
+                value="Backflip", clearable=False)),
+            _balance_radio("Card form", "balance-upgrade", [
+                {"label": "Base", "value": 0}, {"label": "Upgraded", "value": 1}], 0),
+            _labeled_control("Release group", dcc.Dropdown(id="balance-group", value="main", clearable=False,
                 options=[{"label": label, "value": group} for group, label in BUILD_GROUPS.items()])),
-            _balance_control("Floors", dcc.Dropdown(id="balance-floor", value="all", clearable=False,
+            _labeled_control("Floors", dcc.Dropdown(id="balance-floor", value="all", clearable=False,
                 disabled=not has_patch_context,
                 options=[{"label": "All floor groups", "value": "all"}] + [
                     {"label": "Floors " + label, "value": index} for index, label in enumerate(FLOOR_LABELS)])),
         ], className="balance-filters"),
         html.Div([
-            html.Label("Patch to investigate", htmlFor="balance-range"),
+            html.Label("Patch range", htmlFor="balance-range", className="control-label"),
             dcc.RangeSlider(id="balance-range", min=0, max=last_patch, step=1, value=[0, last_patch],
                             marks={}, allowCross=False, allow_direct_input=False),
             html.Span(id="balance-window"),
         ], className="balance-range-filter"),
-        html.Div([
-            _balance_radio("Card form", "balance-upgrade", [
-                {"label": "Original", "value": 0}, {"label": "Upgraded", "value": 1}], 0),
-        ], className="balance-shared-choices"),
     ], className="balance-toolbar", **{"aria-label": "Shared analysis filters"})
 
     history = html.Section([
         html.Div([
             html.H2(id="balance-title", **{"aria-live": "polite"}),
-            _balance_radio("Pick rate or Win rate", "balance-metric", [
+            _balance_radio("History metric", "balance-metric", [
                 {"label": "Pick rate", "value": "pickrate"},
                 {"label": "Win rate among picks", "value": "winrate"}], "pickrate"),
-            html.Div(_balance_control("Inspect card", dcc.Dropdown(
-                id="balance-card", options=[{"label": card, "value": card} for card in silent_cards],
-                value="Backflip", clearable=False)), className="balance-card-picker"),
         ], className="balance-history-heading"),
         dcc.Graph(id="balance-figure", responsive=True,
                   config={"displayModeBar": False, "scrollZoom": False, "doubleClick": False}),
@@ -454,7 +451,7 @@ def build_balance_tab(card_data, has_patch_context=True):
         html.Div(id="balance-patch-detail", className="balance-patch-detail"),
     ], className="balance-panel balance-note-panel")
     vector = html.Section([
-        html.H2("Pick/winrate changes across selected range"),
+        html.H2("Changes in pick rate and win rate"),
 
         html.Div(id="vector-status", className="vector-status", **{"aria-live": "polite"}),
         html.Div(
@@ -472,8 +469,8 @@ def build_balance_tab(card_data, has_patch_context=True):
         controls,
         html.Div([
             html.Span(id="balance-context"),
+            html.Div(id="balance-comparison-status", className="balance-comparison-status", **{"aria-live": "polite"}),
         ], className="balance-context-bar"),
-        html.Div(id="balance-comparison-status", className="balance-comparison-status", **{"aria-live": "polite"}),
         html.Div([
             html.Div([vector, history], className="balance-detail"),
             notes,

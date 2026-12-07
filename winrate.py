@@ -237,16 +237,13 @@ def winrate_horizon(card_data, selected_cards=None):
     )
 
 
-def _scatter_trace(pool, pool_data, character, selected_card):
+def _scatter_trace(pool, pool_data, selected_card):
     """Build the scatter trace for one card pool."""
-    highlighted = pool_data["color"].eq(character)
     upgraded = pool_data["name"].str.endswith("+1")
     names = pool_data["name"]
 
     customdata = np.column_stack(
         [
-            highlighted,
-            upgraded,
             names,
             pool_data["rarity"],
             pool_data["total_offers"],
@@ -274,17 +271,17 @@ def _scatter_trace(pool, pool_data, character, selected_card):
         ),
         customdata=customdata,
         hovertemplate=(
-            "<b>%{customdata[2]}</b><br>"
-            "Rarity: %{customdata[3]}<br>"
+            "<b>%{customdata[0]}</b><br>"
+            "Rarity: %{customdata[1]}<br>"
             "Pick rate: %{x:.1%}<br>"
             "Win rate: %{y:.1%}<br>"
-            "Offers: %{customdata[4]:,.0f}<br>"
-            "Picks: %{customdata[5]:,.0f}<extra></extra>"
+            "Offers: %{customdata[2]:,.0f}<br>"
+            "Picks: %{customdata[3]:,.0f}<extra></extra>"
         ),
     )
 
 
-def winrate(card_data, character, card_select=None):
+def winrate(card_data, card_select=None):
     """Build the card pick-rate versus win-rate scatterplot."""
     plot_data = _visible_card_data(card_data)
     figure = go.Figure()
@@ -292,7 +289,7 @@ def winrate(card_data, character, card_select=None):
     for pool in _pool_order(plot_data):
         pool_data = plot_data.loc[plot_data["color"].eq(pool)]
         if not pool_data.empty:
-            figure.add_trace(_scatter_trace(pool, pool_data, character, card_select))
+            figure.add_trace(_scatter_trace(pool, pool_data, card_select))
 
     selected = plot_data.loc[plot_data["name"].eq(card_select)]
     if card_select and not selected.empty:
