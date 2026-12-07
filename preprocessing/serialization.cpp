@@ -393,6 +393,7 @@ void serialize_aggregates(const fs::path &directory, const PatchCounts &counts)
     // metadata.json is the completion marker. Remove an older copy first so an
     // interrupted rewrite cannot look like a complete, internally consistent store.
     fs::remove(directory / "metadata.json", ec);
+    fs::remove(directory / "verification.sha256.tsv", ec);
 
     std::vector<std::string> versions;
     versions.reserve(counts.size());

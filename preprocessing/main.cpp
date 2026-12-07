@@ -8,6 +8,7 @@
 
 #include "parquet_aggregation.hpp"
 #include "serialization.hpp"
+#include "verification.hpp"
 
 int main(int argc, char **argv)
 {
@@ -72,6 +73,7 @@ int main(int argc, char **argv)
     try
     {
         serialize_aggregates(output_directory, counts);
+        write_verification_hashes(output_directory, counts);
     } catch (const std::exception &error)
     {
         std::cerr << "Serialization failed: " << error.what() << '\n';
