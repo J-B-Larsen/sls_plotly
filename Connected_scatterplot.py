@@ -1,8 +1,7 @@
 """History of one card and measure, with separate Ascension series."""
 
-from math import ceil, isfinite
+from math import ceil, floor, isfinite
 
-import pandas as pd
 import plotly.graph_objects as go
 
 from sls_plotly.balance_patches import ASCENSION_STYLES, METRICS
@@ -11,8 +10,7 @@ from sls_plotly.balance_patches import ASCENSION_STYLES, METRICS
 def patch_history(card_tables, builds, metric):
 
     figure = go.Figure()
-    peaks = []
-    has_values = False
+    rates = []
     for level, card_data in card_tables.items():
         selected = card_data.reindex(builds)
         style = ASCENSION_STYLES[level]
@@ -26,28 +24,29 @@ def patch_history(card_tables, builds, metric):
             marker=dict(symbol=style["symbol"], size=6),
             hovertemplate=style["label"] + " · %{y:.2f}%<br>" + detail + "<extra></extra>",
         ))
-        peak = card_data[metric].max()
-        if pd.notna(peak) and isfinite(peak):
-            peaks.append(peak)
-        has_values |= selected[metric].notna().any()
+        rates.extend(value for value in selected[metric].dropna() if isfinite(value))
 
-    # Keep the vertical scale stable when narrowing the game version range.
-    top = min(100, max(10, 10 * ceil((max(peaks) + 2) / 10))) if peaks else 100
+    bottom, top = 0, 100
+    if rates:
+        bottom = 10 * floor(min(rates) / 10)
+        top = 10 * ceil(max(rates) / 10)
+        if bottom == top:
+            bottom, top = max(0, bottom - 10), min(100, top + 10)
     ticks = sorted({0, len(builds) - 1})
     figure.update_xaxes(
         type="category", categoryorder="array", categoryarray=builds,
         range=[-0.3, len(builds) - 0.7], tickmode="array",
         tickvals=[builds[i] for i in ticks], tickangle=0, ticklabelstandoff=6,
-        title="Game version (release order)", fixedrange=True, showgrid=False, automargin=True,
+        title="Game version (release order)", fixedrange=False, showgrid=False, automargin=True,
     )
-    figure.update_yaxes(range=[0, top], title=METRICS[metric], fixedrange=True, ticksuffix="%", nticks=5,
+    figure.update_yaxes(range=[bottom, top], title=METRICS[metric], fixedrange=True, ticksuffix="%", dtick=10,
                          gridcolor="#e4e8eb", zeroline=False, automargin=True)
     figure.update_layout(
-        template="plotly_white", hovermode="x unified", margin=dict(l=60, r=30, t=45, b=52),
+        template="plotly_white", dragmode="zoom", hovermode="x unified", margin=dict(l=60, r=30, t=45, b=52),
         legend=dict(orientation="h", x=0, y=1.04, yanchor="bottom", itemclick=False, itemdoubleclick=False),
         font=dict(family="Segoe UI, Arial, sans-serif", size=12, color="#273746"),
     )
-    if not has_values:
+    if not rates:
         figure.add_annotation(text="No recorded offers or picks for this measure and range.",
                               x=0.5, y=0.5, xref="paper", yref="paper", showarrow=False)
     return figure

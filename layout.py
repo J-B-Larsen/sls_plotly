@@ -440,7 +440,7 @@ def build_balance_tab(card_data, has_patch_context=True):
         html.P(
                [
                    html.Span(className="balance-patch-swatch", **{"aria-hidden": "true"}),
-                   "Bars mark patches with changes for the selected card.",
+                   "Bars mark patches with changes for the selected card. Drag horizontally to narrow the patch range.",
                ],
                className="balance-muted balance-axis-note"),
     ], className="balance-panel balance-history-panel")

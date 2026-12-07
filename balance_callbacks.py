@@ -1,5 +1,7 @@
 """Linked views for investigating card changes around patches."""
 
+from math import ceil, floor
+
 from dash import Input, Output, State, ctx, html, no_update
 from flask import app
 import pandas as pd
@@ -123,11 +125,23 @@ def register_balance_callbacks(app, provider,card_data, patch_notes):
 
     @app.callback(
         Output("balance-range", "max"), Output("balance-range", "value"), Output("balance-range", "marks"),
-        Input("balance-group", "value"),
+        Input("balance-group", "value"), Input("balance-figure", "relayoutData"),
+        State("balance-range", "value"),
     )
-    def balance_slider(group):
+    def balance_slider(group, relayout, window):
         builds = constants.patches_for_group(group)
         last = len(builds) - 1
+        if ctx.triggered_id == "balance-figure":
+            # Plotly reports category coordinates relative to the displayed slice.
+            relayout = relayout or {}
+            if not window or not all(key in relayout for key in ("xaxis.range[0]", "xaxis.range[1]")):
+                return no_update, no_update, no_update
+            left, right = sorted((relayout["xaxis.range[0]"], relayout["xaxis.range[1]"]))
+            start = min(window[1], max(window[0], window[0] + ceil(left)))
+            end = min(window[1], max(window[0], window[0] + floor(right)))
+            if start > end:
+                start = end = window[0] + round((left + right) / 2)
+            return no_update, [start, end], no_update
         return last, [0, last], patch_slider_marks(builds)
 
     @app.callback(

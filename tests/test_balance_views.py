@@ -260,11 +260,13 @@ class BalanceViewsTest(unittest.TestCase):
         self.assertEqual(list(ranking.data[1].x), [15])
         self.assertEqual(history.data[0].line.color, ranking.data[0].marker.color)
 
-    def test_range_changes_keep_scale_and_gaps(self):
+    def test_range_changes_rescale_history_and_keep_gaps(self):
         data = self.tables[20][self.tables[20].card == "B"].set_index("patch")
         full = patch_history({20: data}, VERSIONS, "pickrate")
         narrow = patch_history({20: data}, VERSIONS[:1], "pickrate")
-        self.assertEqual(full.layout.yaxis.range, narrow.layout.yaxis.range)
+        self.assertEqual(full.layout.yaxis.range, (0, 20))
+        self.assertEqual(narrow.layout.yaxis.range, (0, 100))
+        self.assertEqual(full.layout.yaxis.dtick, 10)
         self.assertTrue(pd.isna(full.data[0].y[0]))
         self.assertFalse(full.data[0].connectgaps)
 
@@ -353,7 +355,14 @@ class BalanceInteractionTest(unittest.TestCase):
         self.assertEqual(result["balance-title"]["children"], "Other · Pick rate")
         traces = result["balance-figure"]["figure"]["data"]
         self.assertEqual([trace["name"] for trace in traces], ["Ascension 0", "Ascension 20"])
-        self.assertEqual(result["balance-figure"]["figure"]["layout"]["yaxis"]["range"], [0, 40])
+        self.assertEqual(result["balance-figure"]["figure"]["layout"]["yaxis"]["range"], [10, 30])
+
+    def test_history_drag_narrows_the_current_slider_window(self):
+        result = self.invoke("balance-range", {
+            "balance-group": "main", "balance-range": [2, 6],
+            "balance-figure": {"xaxis.range[0]": 0.7, "xaxis.range[1]": 3.2},
+        }, "balance-figure.relayoutData")
+        self.assertEqual(result["balance-range"]["value"], [3, 5])
 
     def test_patch_range_marks_every_version(self):
         with patch(
@@ -361,7 +370,7 @@ class BalanceInteractionTest(unittest.TestCase):
             return_value=VERSIONS,
         ):
             result = self.invoke("balance-range", {
-                "balance-group": "main",
+                "balance-group": "main", "balance-figure": None, "balance-range": None,
             }, "balance-group.value")
         marks = result["balance-range"]["marks"]
         maximum = result["balance-range"]["max"]
